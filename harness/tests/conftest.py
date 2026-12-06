@@ -52,8 +52,8 @@ class FakeAgent:
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    (tmp_path / "state").mkdir()
-    (tmp_path / "runs").mkdir()
+    (tmp_path / "state").mkdir(exist_ok=True)
+    (tmp_path / "runs").mkdir(exist_ok=True)
     store = StateStore(tmp_path / "state")
     store.save(HarnessState(), expected_version=0, by="test", reason="init")
     return tmp_path

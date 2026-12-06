@@ -11,6 +11,8 @@ from pathlib import Path
 DEFAULT_COMMANDS: dict[str, list[str]] = {
     "build": ["./gradlew", "build", "--console=plain"],
     "test": ["./gradlew", "test", "--console=plain"],
+    # Jednokratno: generira ./gradlew u engine/ (treba settings.gradle.kts). Fiksna verzija Gradlea.
+    "wrapper": ["gradle", "wrapper", "--gradle-version", "9.9.3", "--console=plain"],
 }
 
 
@@ -48,6 +50,9 @@ class Gate:
         t0 = time.monotonic()
         try:
             proc = subprocess.run(argv, cwd=self.cwd, capture_output=True, text=True, timeout=self.timeout_s)
+        except OSError as e:          # npr. ./gradlew još ne postoji → crveno, ne pad
+            return GateResult(name, False, None, round(time.monotonic() - t0, 3),
+                              f"naredba se ne može pokrenuti: {type(e).__name__}: {e}")
         except subprocess.TimeoutExpired as e:
             out = (e.stdout or "") + (e.stderr or "") if isinstance(e.stdout, str) else ""
             return GateResult(name, False, None, round(time.monotonic() - t0, 3),

@@ -33,4 +33,7 @@ pytest
 python -m harness status
 ```
 
-API pristup: `ant auth login` ili `ANTHROPIC_API_KEY` u `.env` (vidi `.env.example`).
+Pristup modelu (odluka [002](docs/odluke/002-backend-claude-code.md)):
+
+- `--backend claude-code` (zadano): koristi prijavu u Claude Code (`claude`, pa `/login`), bez API ključa.
+- `--backend api`: `ant auth login` ili `ANTHROPIC_API_KEY` u `.env` (vidi `.env.example`).

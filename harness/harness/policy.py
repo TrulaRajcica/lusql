@@ -44,7 +44,8 @@ SECRET_NAMES = {".env", "credentials.json", "id_rsa", "id_ed25519"}
 
 # Fiksna pravila po vrsti akcije; puteve dodatno provjerava classify().
 KIND_RULES: dict[str, Decision] = {
-    "read_file": Decision.AUTO,
+    "read_file": Decision.AUTO,           # samo pod READ_ROOTS, vidi classify
+    "list_dir": Decision.AUTO,
     "write_file": Decision.AUTO,          # samo pod engine/, vidi classify
     "run_gate": Decision.AUTO,
     "modify_test": Decision.APPROVE,
@@ -57,6 +58,9 @@ KIND_RULES: dict[str, Decision] = {
 }
 
 ENGINE_ROOT = PurePosixPath("engine")
+
+# Što sub-agent smije čitati: engine, specifikaciju/odluke i pravila. Ne harness, ne state, ne runs.
+READ_ROOTS = {"engine", "docs", "CLAUDE.md", "PLAN.md"}
 
 
 def _normalize(path: str) -> PurePosixPath | None:
@@ -94,6 +98,8 @@ def classify(action: Action, *, existing: Callable[[str], bool] = lambda _p: Fal
             return Decision.DENY, f"put izlazi iz projekta: {action.path}"
         if p.name in SECRET_NAMES or p.name.startswith(".env"):
             return Decision.DENY, f"pristup tajnama: {action.path}"
+        if action.kind in ("read_file", "list_dir") and (not p.parts or p.parts[0] not in READ_ROOTS):
+            return Decision.DENY, f"čitanje dopušteno samo pod {sorted(READ_ROOTS)}: {action.path}"
         if action.kind in ("write_file", "delete_file", "modify_test"):
             if p.parts[:1] != ENGINE_ROOT.parts:
                 return Decision.DENY, f"agenti pišu samo pod engine/: {action.path}"

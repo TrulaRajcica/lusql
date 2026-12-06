@@ -5,6 +5,7 @@ description = "Orkestrator koji gradi lusql engine preko sub-agenata"
 requires-python = ">=3.11"
 dependencies = [
     "anthropic>=1.0",
+    "mcp>=2.3,<3",
 ]
 
 [project.optional-dependencies]
@@ -12,6 +13,7 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 lusql-harness = "harness.cli:main"
+lusql-mcp = "harness.mcp_server:main"
 
 [build-system]
 requires = ["setuptools>=69"]

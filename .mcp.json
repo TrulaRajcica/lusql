@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "lusql-harness": {
+      "command": "harness/.venv/bin/python",
+      "args": ["-m", "harness.mcp_server"],
+      "env": {
+        "LUSQL_ROOT": "."
+      }
+    }
+  }
+}

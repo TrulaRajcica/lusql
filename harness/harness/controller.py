@@ -16,6 +16,7 @@ from typing import Protocol
 
 from . import models
 from .budget import Budget, BudgetExceeded
+from .errors import FatalError, RetriableError
 from .gate import Gate, GateResult
 from .logbook import LogEntry, Logbook
 from .policy import PolicyDenied
@@ -53,14 +54,10 @@ class AgentOutcome:
     summary: str
     files_changed: list[str]
     usage: Usage
+    cost_usd: float | None = None     # ako ga agent zna točno (npr. nakon fallbacka); inače se računa
 
 
-class RetriableError(RuntimeError):
-    """Prolazna greška (rate limit, timeout mreže, neispravan izlaz modela) — vrijedi pokušati ponovno."""
-
-
-class FatalError(RuntimeError):
-    """Greška koju ponovni pokušaj neće popraviti (nedostaje sučelje, krivi ugovor) — odmah stani."""
+__all__ = ["AgentOutcome", "Controller", "FatalError", "RetriableError", "Step", "StepResult", "Usage"]
 
 
 class StepAgent(Protocol):
@@ -130,20 +127,33 @@ class Controller:
                         try:
                             outcome = agent.execute(step, model, feedback)
                         except RetriableError as e:
-                            att.update(ok=False, error_class="retriable", error=str(e))
+                            spent = getattr(e, "cost_usd", 0.0) or 0.0
+                            budget.add_cost(spent)
+                            att.update(ok=False, error_class="retriable", error=str(e), cost_usd=round(spent, 6))
                             feedback = f"prethodni pokušaj nije uspio (prolazna greška): {e}"
                             continue
-                        cost = models.cost_usd(model, outcome.usage.input_tokens, outcome.usage.output_tokens)
+                        except FatalError as e:
+                            budget.add_cost(getattr(e, "cost_usd", 0.0) or 0.0)
+                            raise
+                        cost = (outcome.cost_usd if outcome.cost_usd is not None else
+                                models.cost_usd(model, outcome.usage.input_tokens, outcome.usage.output_tokens))
                         budget.add_cost(cost)
                         att.update(cost_usd=round(cost, 6), files=outcome.files_changed,
                                    input_tokens=outcome.usage.input_tokens,
                                    output_tokens=outcome.usage.output_tokens)
 
-                        with self.tracer.span("gate", step_id=step.id, command=step.gate_command,
-                                              args=step.gate_args) as g:
-                            last_gate = self.gate.run(step.gate_command, step.gate_args)
-                            g.update(ok=last_gate.passed, returncode=last_gate.returncode,
-                                     timed_out=last_gate.timed_out, gate_duration_s=last_gate.duration_s)
+                        # Green gate: (1) acceptance naredba koraka, (2) ako je bila filtrirana,
+                        # cijeli testni skup — svi niži testovi moraju i dalje prolaziti.
+                        gates = [(step.gate_command, step.gate_args, "acceptance")]
+                        if step.gate_args:
+                            gates.append(("test", [], "regression"))
+                        for cmd, args, role in gates:
+                            with self.tracer.span("gate", step_id=step.id, command=cmd, args=args, role=role) as g:
+                                last_gate = self.gate.run(cmd, args)
+                                g.update(ok=last_gate.passed, returncode=last_gate.returncode,
+                                         timed_out=last_gate.timed_out, gate_duration_s=last_gate.duration_s)
+                            if not last_gate.passed:
+                                break
                         if last_gate.passed:
                             att.update(ok=True)
                             return self._finish_green(step, model, budget, outcome, last_gate, span)

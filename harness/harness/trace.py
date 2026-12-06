@@ -20,11 +20,16 @@ def new_id() -> str:
 
 
 class Tracer:
-    def __init__(self, runs_dir: Path, run_id: str | None = None) -> None:
+    def __init__(self, runs_dir: Path, run_id: str | None = None, parent_id: str | None = None) -> None:
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + new_id()[:6]
         self.path = Path(runs_dir) / f"{self.run_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._stack: list[str] = []
+        # parent_id: kad trace nastavlja drugi proces (npr. MCP server agenta), događaji se kače pod span pozivatelja
+        self._stack: list[str] = [parent_id] if parent_id else []
+
+    @property
+    def current_span(self) -> str | None:
+        return self._stack[-1] if self._stack else None
 
     def event(self, kind: str, **data: Any) -> dict:
         rec = {
