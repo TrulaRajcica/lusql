@@ -1,0 +1,22 @@
+# Tajne — nikad u Git
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Java / Gradle
+engine/build/
+engine/.gradle/
+*.class
+
+# Privremeno stanje harnessa (checkpointi se čuvaju, lock datoteke ne)
+state/*.lock
+
+# OS
+.DS_Store
+*.egg-info/
