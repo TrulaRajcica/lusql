@@ -1,0 +1,117 @@
+{
+  "current_step": "S-203",
+  "overhead_counted_until": "2026-12-14T15:42:23.987+00:00",
+  "phase": 2,
+  "phase_status": "executing",
+  "reason": "S-203 pokušaj 1",
+  "steps": {
+    "S-001": {
+      "attempts": 1,
+      "id": "S-001",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-14T14:59:40+00:00",
+      "status": "done"
+    },
+    "S-002": {
+      "attempts": 1,
+      "id": "S-002",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-14T15:03:08+00:00",
+      "status": "done"
+    },
+    "S-003": {
+      "attempts": 1,
+      "id": "S-003",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:03:30+00:00",
+      "status": "done"
+    },
+    "S-004": {
+      "attempts": 1,
+      "id": "S-004",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:04:00+00:00",
+      "status": "done"
+    },
+    "S-101": {
+      "attempts": 1,
+      "id": "S-101",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-14T15:21:55+00:00",
+      "status": "done"
+    },
+    "S-102": {
+      "attempts": 1,
+      "id": "S-102",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:22:22+00:00",
+      "status": "done"
+    },
+    "S-103": {
+      "attempts": 1,
+      "id": "S-103",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:23:01+00:00",
+      "status": "done"
+    },
+    "S-104": {
+      "attempts": 1,
+      "id": "S-104",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:23:30+00:00",
+      "status": "done"
+    },
+    "S-105": {
+      "attempts": 1,
+      "id": "S-105",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:23:57+00:00",
+      "status": "done"
+    },
+    "S-106": {
+      "attempts": 1,
+      "id": "S-106",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-14T15:32:34+00:00",
+      "status": "done"
+    },
+    "S-201": {
+      "attempts": 1,
+      "id": "S-201",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:45:41+00:00",
+      "status": "done"
+    },
+    "S-202": {
+      "attempts": 1,
+      "id": "S-202",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-14T15:46:34+00:00",
+      "status": "done"
+    },
+    "S-203": {
+      "attempts": 1,
+      "id": "S-203",
+      "last_error": null,
+      "model": "claude-opus-5-5",
+      "started_at": "2026-12-14T15:47:32+00:00",
+      "status": "in_progress"
+    }
+  },
+  "total_cost_usd": 3.827965,
+  "updated_at": "2026-12-14T15:47:32+00:00",
+  "updated_by": "claude-code",
+  "version": 32
+}

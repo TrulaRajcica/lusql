@@ -201,3 +201,93 @@ Append-only. Piše ga harness nakon svakog koraka; ne uređuje se ručno.
 - **cijena:** $0.1034
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 2. Trošak koraka faze $0.2612; sub-agenti izvan koraka: reviewer $0.1034; ukupno projekt $2.5876.
+
+## PLAN — Plan v4 odobren   (2026-12-14 15:44 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $1.0365
+- **run:** —
+- **bilješke:** Koraci za fazu 2 (Storage): S-201..S-204; S-204 dodan za NULL-padding nakon ALTER ADD COLUMN (odluka iz S-105).. Koraka u aktivnoj fazi 2: 4. Sub-agenti izvan koraka: planner $1.0365.
+
+## ODLUKA — Sučelje storagea za fazu 2 odstupa od skice u spec §03   (2026-12-14 15:45 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Prihvaćeno sučelje storagea koje odstupa od skice u spec §03 — StorageEngine ima createTable/dropTable, InMemoryStorage prima Catalog, Row nosi RID umjesto zasebne scanWithRid. S-204 dodan izvan tablice §07 da provede odluku iz S-105 (NULL na čitanju).
+
+## INFO — Rizici iz plana faze 2 za kasnije faze   (2026-12-14 15:45 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Faza 4: executor kod DELETE/UPDATE prvo skupi RID-ove pa tek onda mijenja redove. Faza 6: nakon DROP pa CREATE iste tablice stari RID-ovi pokazuju na nove redove, pa se indeksi te tablice moraju obrisati ili ponovno izgraditi.
+
+## S-201 — StorageEngine sučelje + RID, Row i StorageException   (2026-12-14 15:46 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/RID.java, engine/src/main/java/com/algebra/lusql/storage/Row.java, engine/src/main/java/com/algebra/lusql/storage/StorageException.java, engine/src/main/java/com/algebra/lusql/storage/StorageEngine.java, engine/src/test/java/com/algebra/lusql/storage/StorageTypesTest.java
+- **test:** `./gradlew test --tests *StorageTypesTest && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.0919
+- **run:** 3650f0c8-7ac7-4014-9487-5af3305a5090
+- **bilješke:** Dodani RID, Row, StorageException i StorageEngine sučelje (javadoc s ugovorom tombstonea, stabilnih RID-ova, NULL-paddinga i formata poruka) te StorageTypesTest. (tokeni ulaz 8 + cache čitanje 41719 + cache upis 17897, izlaz 4293)
+
+## S-202 — InMemoryStorage: createTable/dropTable, insert/get/scan   (2026-12-14 15:47 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/InMemoryStorage.java, engine/src/test/java/com/algebra/lusql/storage/InMemoryStorageTest.java
+- **test:** `./gradlew test --tests *InMemoryStorageTest && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.1120
+- **run:** 3650f0c8-7ac7-4014-9487-5af3305a5090
+- **bilješke:** Dodan InMemoryStorage (createTable/dropTable/insert/get/scan nad Catalogom, kopije redova, lazy scan s fiksnim krajem, delete/update bacaju UnsupportedOperationException) i InMemoryStorageTest s 10 scenarija. (tokeni ulaz 12 + cache čitanje 93455 + cache upis 17889, izlaz 5793)
+
+## S-203 — delete/update po RID-u: tombstoneovi i stabilni RID-ovi   (2026-12-14 15:48 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/InMemoryStorage.java, engine/src/test/java/com/algebra/lusql/storage/StorageDeleteUpdateTest.java
+- **test:** `./gradlew test --tests *StorageDeleteUpdateTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.2824
+- **run:** 3650f0c8-7ac7-4014-9487-5af3305a5090
+- **bilješke:** delete/update u InMemoryStorage: tombstone rows.set(slot, null) bez List.remove, stabilni RID-ovi, provjere prije mutacije, get obrisanog slota baca NO_SUCH_ROW, insert uvijek na kraj, scan lijeno preskače tombstoneove; StorageDeleteUpdateTest (10 točaka + 2 testa scana). (tokeni ulaz 14 + cache čitanje 118000 + cache upis 25828, izlaz 6479)
+
+## S-204 — Stari redovi nakon ALTER ADD COLUMN čitaju novi stupac kao NULL   (2026-12-14 15:49 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/InMemoryStorage.java, engine/src/test/java/com/algebra/lusql/storage/StorageAlterTest.java
+- **test:** `./gradlew test --tests *StorageAlterTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.0878
+- **run:** 3650f0c8-7ac7-4014-9487-5af3305a5090
+- **bilješke:** InMemoryStorage.get i scan vraćaju kopiju duljine trenutne arity iz Cataloga (pad NULL on read), bez prepisivanja pohranjenih redova; dulji pohranjeni red baca IllegalStateException; StorageAlterTest sa 7 testova. (tokeni ulaz 12 + cache čitanje 85614 + cache upis 15246, izlaz 4114)
+
+## INFO — Recenzija faze 2: OK   (2026-12-14 15:50 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Bez nalaza. Recenzent je provjerio S-201..S-204 prema ugovorima: tombstone bez List.remove, provjere prije mutacije, obrambeno kopiranje, pad NULL on read, nema == za vrijednosti, testovi pokrivaju sve acceptance točke, catalog i testovi faza 0-1 nisu dirani. Napomena: run_gradle u recenziji bio je UP-TO-DATE; cijeli build pokreće phase_complete.
+
+## FAZA 2 — Faza zelena i zatvorena   (2026-12-14 15:52 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (0.5s)
+- **pokušaji:** 0
+- **cijena:** $0.1246
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 3. Trošak koraka faze $0.5741; sub-agenti izvan koraka: reviewer $0.1246; ukupno projekt $4.3228.
