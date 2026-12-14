@@ -1,0 +1,296 @@
+"""Tijek koraka za Claude Code harness — deterministička pravila koja ne smiju ovisiti o modelu.
+
+Orkestrator (glavna Claude Code sesija) ove funkcije zove kao MCP alate (mcp_server.py):
+
+  step_start   → provjera faze, ovisnosti i fix budžeta; broji pokušaj; bira model (eskalacija)
+  step_finish  → SAM pokreće green gate (acceptance + svi niži testovi); zeleno = gotovo + LOG PASS,
+                 crveno = LOG FAIL i povratna informacija, ili BLOCKED kad je budžet potrošen
+  step_block   → sub-agent je prijavio nejasno sučelje / izvan opsega → BLOCKED (stop & report)
+  step_retry   → odblokiranje (u settings.json traži potvrdu čovjeka)
+  plan_save    → validacija i spremanje plana + PLAN.md (traži potvrdu čovjeka)
+  phase_complete → phase gate (cijeli build) i otključavanje sljedeće faze (traži potvrdu čovjeka)
+  log_note     → odluka, odstupanje ili napomena u LOG.md
+
+LOG.md i state/ mijenjaju se SAMO ovdje (hook odbija izravno uređivanje).
+Trošak pokušaja se zbraja iz tracea: hook SubagentStop zapisuje tokene i cijenu sub-agenta uz korak.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from . import models
+from .gate import Gate, GateResult
+from .logbook import LogEntry, Logbook
+from .plan import PHASE_SCHEMA, STEP_SCHEMA, Plan, PlanError, PlanStore, check_steps, render_markdown, to_step
+from .prompts import render_step
+from .state import HarnessState, StateStore, StepState
+from .tools import ToolInputError, validate
+
+LAST_PHASE = 8
+BY = "claude-code"
+
+
+class WorkflowError(RuntimeError):
+    pass
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Workflow:
+    def __init__(self, root: Path, gate: Gate | None = None, clock=_now) -> None:
+        self.root = Path(root)
+        self.store = StateStore(self.root / "state")
+        self.plans = PlanStore(self.root / "state", self.root / "PLAN.md")
+        self.logbook = Logbook(self.root / "LOG.md", self.root / "state" / "log.sha256")
+        self.gate = gate or Gate(self.root / "engine")
+        self.clock = clock
+
+    # --- pomoćno -------------------------------------------------------
+
+    def _plan(self) -> Plan:
+        self.logbook.verify()        # prije ikakve promjene stanja: LOG mora biti netaknut
+        if not self.plans.exists():
+            raise WorkflowError("plan još ne postoji — prvo plan_save (uz odobrenje)")
+        return self.plans.load()
+
+    def _step(self, plan: Plan, step_id: str) -> dict:
+        for s in plan.steps:
+            if s["id"] == step_id:
+                return s
+        raise WorkflowError(f"nema koraka {step_id} u planu")
+
+    def _save(self, state: HarnessState, reason: str) -> HarnessState:
+        state = self.store.save(state, expected_version=state.version, by=BY, reason=reason)
+        if self.plans.exists():
+            self.plans.plan_md.write_text(render_markdown(self.plans.load(), state), encoding="utf-8")
+        return state
+
+    def _log(self, **kw) -> None:
+        self.logbook.append(LogEntry(**kw), now=self.clock())
+
+    def _usage(self, step_id: str, attempt: int) -> tuple[float, int, int, list[str]]:
+        """Zbroj troška sub-agenata za pokušaj, iz svih traceova (korak može trajati kroz više sesija)."""
+        cost, tin, tout, runs = 0.0, 0, 0, []
+        for f in sorted((self.root / "runs").glob("*.jsonl")):
+            for line in f.read_text(encoding="utf-8").splitlines():
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("kind") == "subagent.stop" and e.get("step_id") == step_id and e.get("attempt") == attempt:
+                    cost += float(e.get("cost_usd") or 0)
+                    tin += int(e.get("input_tokens") or 0)
+                    tout += int(e.get("output_tokens") or 0)
+                    if e.get("run_id") not in runs:
+                        runs.append(e.get("run_id"))
+        return cost, tin, tout, runs
+
+    def _minutes(self, st: StepState) -> float:
+        if not st.started_at:
+            return 0.0
+        return (self.clock() - datetime.fromisoformat(st.started_at)).total_seconds() / 60
+
+    def _block(self, state: HarnessState, step: dict, st: StepState, reason: str, *, agent: str = "",
+               files: list[str] | None = None, cost: float = 0.0, runs: list[str] | None = None) -> dict:
+        st.status, st.last_error = "blocked", reason[:1000]
+        state.current_step = None
+        state.total_cost_usd += cost
+        self._save(state, f"{step['id']} blokiran")
+        self._log(step_id=step["id"], title=step["title"], agent=agent or step["agent"], model=st.model or "—",
+                  outcome="BLOCKED — STOP & REPORT", attempts=st.attempts, files=files or [], cost_usd=cost,
+                  notes=reason[:1500], run_id=", ".join(runs or []))
+        return {"ok": True, "status": "blocked", "stop": True,
+                "message": f"STOP & REPORT: {step['id']} je blokiran. Javi čovjeku razlog i stani. Razlog: {reason[:600]}"}
+
+    # --- koraci --------------------------------------------------------
+
+    def step_start(self, step_id: str) -> dict[str, Any]:
+        plan, state = self._plan(), self.store.load()
+        step = self._step(plan, step_id)
+        if state.phase_status != "executing":
+            raise WorkflowError(f"faza {state.phase} nije u izvršavanju (stanje: {state.phase_status})")
+        if step["phase"] != state.phase:
+            raise WorkflowError(f"{step_id} je u fazi {step['phase']}, aktivna je faza {state.phase} — faza po fazu")
+        missing = [d for d in step["depends_on"] if state.steps.get(d, StepState(d)).status != "done"]
+        if missing:
+            raise WorkflowError(f"{step_id} ovisi o koracima koji nisu gotovi: {', '.join(missing)}")
+        cur = state.current_step
+        if cur and cur != step_id and state.steps.get(cur, StepState(cur)).status == "in_progress":
+            raise WorkflowError(f"korak {cur} je još u tijeku — završi ga ili blokiraj prije novog")
+        st = state.steps.get(step_id) or StepState(step_id)
+        if st.status == "done":
+            raise WorkflowError(f"{step_id} je već gotov")
+        if st.status == "blocked":
+            raise WorkflowError(f"{step_id} je blokiran — treba step_retry uz ljudsko odobrenje")
+        if st.attempts >= step["max_attempts"]:
+            return self._block(state, step, st, f"fix budžet potrošen ({st.attempts}/{step['max_attempts']} pokušaja)")
+        if self._minutes(st) > step["max_minutes"]:
+            return self._block(state, step, st, f"vremenski budžet potrošen ({self._minutes(st):.0f}/{step['max_minutes']} min)")
+
+        resumed = st.status == "in_progress"
+        st.attempts += 1
+        st.status = "in_progress"
+        st.model = models.model_for_attempt(step["model"], st.attempts)
+        st.started_at = st.started_at or self.clock().isoformat(timespec="seconds")
+        state.steps[step_id] = st
+        state.current_step = step_id
+        self._save(state, f"{step_id} pokušaj {st.attempts}")
+        return {
+            "ok": True, "status": "in_progress", "attempt": st.attempts, "max_attempts": step["max_attempts"],
+            "max_minutes": step["max_minutes"], "agent": step["agent"], "model": st.model,
+            "escalated": st.model != step["model"], "resumed_after_failure": resumed,
+            "last_error": st.last_error,
+            "brief": render_step(to_step(step)),
+            "next": f"Delegiraj korak sub-agentu '{step['agent']}' (model {st.model}) s briefom i, ako postoji, "
+                    f"last_error kao povratnom informacijom. Zatim pozovi step_finish.",
+        }
+
+    def _gates(self, step: dict) -> tuple[bool, list[GateResult], str]:
+        args = ["--tests", step["test_filter"]] if step["test_filter"] else []
+        results = [self.gate.run(step["gate_command"], args)]
+        if results[0].passed and args:                      # regresija: svi niži testovi
+            results.append(self.gate.run("test", []))
+        passed = all(r.passed for r in results)
+        cmd = " && ".join(" ".join(["./gradlew", r.name, *(args if i == 0 else [])]) for i, r in enumerate(results))
+        return passed, results, cmd
+
+    def step_finish(self, step_id: str, summary: str, files: list[str]) -> dict[str, Any]:
+        plan, state = self._plan(), self.store.load()
+        step = self._step(plan, step_id)
+        st = state.steps.get(step_id)
+        if st is None or st.status != "in_progress":
+            raise WorkflowError(f"{step_id} nije u tijeku — prvo step_start")
+        missing = [f for f in step["files"] if not (self.root / f).exists()]
+        if missing:                                         # cilj koraka: sve njegove datoteke moraju postojati
+            passed, results, cmd = False, [GateResult("files", False, 1, 0.0,
+                                                      "nedostaju datoteke koraka: " + ", ".join(missing))], "provjera datoteka"
+        else:
+            passed, results, cmd = self._gates(step)
+        cost, tin, tout, runs = self._usage(step_id, st.attempts)
+        result_txt = " / ".join(f"{r.name}: {'zeleno' if r.passed else 'CRVENO'} ({r.duration_s:.1f}s)" for r in results)
+
+        if passed:
+            st.status, st.last_error = "done", None
+            state.current_step = None
+            state.total_cost_usd += cost
+            self._save(state, f"{step_id} gotov")
+            self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
+                      outcome="PASS", test_command=cmd, test_result=result_txt, attempts=st.attempts,
+                      files=files, cost_usd=cost, notes=f"{summary[:800]} (tokeni ulaz/izlaz: {tin}/{tout})",
+                      run_id=", ".join(runs))
+            return {"ok": True, "status": "done", "passed": True, "gate": result_txt, "cost_usd": round(cost, 6)}
+
+        tail = results[-1].output_tail[-3000:]
+        if st.attempts >= step["max_attempts"] or self._minutes(st) > step["max_minutes"]:
+            out = self._block(state, step, st, f"gate crven nakon {st.attempts}/{step['max_attempts']} pokušaja; "
+                              f"zadnji izlaz: {tail[-800:]}", files=files, cost=cost, runs=runs)
+            return {**out, "passed": False, "gate": result_txt}
+        st.last_error = "GATE JE CRVEN. Izlaz:\n" + tail
+        state.total_cost_usd += cost
+        self._save(state, f"{step_id} pokušaj {st.attempts} crven")
+        self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
+                  outcome=f"FAIL (pokušaj {st.attempts}/{step['max_attempts']})", test_command=cmd,
+                  test_result=result_txt, attempts=st.attempts, files=files, cost_usd=cost,
+                  notes=f"{summary[:400]} — gate crven, slijedi popravak", run_id=", ".join(runs))
+        return {"ok": True, "status": "in_progress", "passed": False, "gate": result_txt, "output_tail": tail,
+                "attempts_left": step["max_attempts"] - st.attempts,
+                "next": "Pozovi step_start za sljedeći pokušaj i proslijedi izlaz gatea sub-agentu. Testove ne slabi."}
+
+    def step_block(self, step_id: str, reason: str, missing: str) -> dict[str, Any]:
+        plan, state = self._plan(), self.store.load()
+        step = self._step(plan, step_id)
+        st = state.steps.get(step_id)
+        if st is None or st.status != "in_progress":
+            raise WorkflowError(f"{step_id} nije u tijeku")
+        cost, _, _, runs = self._usage(step_id, st.attempts)
+        return self._block(state, step, st, f"sub-agent je prijavio blokadu: {reason}. Nedostaje: {missing}",
+                           cost=cost, runs=runs)
+
+    def step_retry(self, step_id: str, reason: str) -> dict[str, Any]:
+        plan, state = self._plan(), self.store.load()
+        step = self._step(plan, step_id)
+        st = state.steps.get(step_id)
+        if st is None or st.status != "blocked":
+            raise WorkflowError(f"{step_id} nije blokiran")
+        old = st.last_error
+        state.steps[step_id] = StepState(step_id)
+        self._save(state, f"{step_id} odblokiran uz odobrenje")
+        self._log(step_id=step_id, title=step["title"], agent="orkestrator", model="—", outcome="INFO",
+                  notes=f"Odblokirano uz ljudsko odobrenje. Razlog: {reason[:600]}. Prethodna blokada: {(old or '')[:400]}")
+        return {"ok": True, "status": "pending"}
+
+    # --- plan i faze ---------------------------------------------------
+
+    def plan_validate(self, phases: list[dict] | None, steps: list[dict]) -> tuple[list[dict], list[dict]]:
+        self.logbook.verify()
+        old = self.plans.load() if self.plans.exists() else None
+        if phases is None and old is None:
+            raise WorkflowError("prvi plan mora sadržavati faze")
+        try:
+            for p in phases or []:
+                validate(PHASE_SCHEMA, p, "faza")
+            for s in steps:
+                validate(STEP_SCHEMA, s, "korak")
+        except ToolInputError as e:
+            raise WorkflowError(str(e)) from e
+        phases = phases if phases is not None else old.phases
+        state = self.store.load()
+        merged = {s["id"]: s for s in (old.steps if old else [])}
+        for s in steps:
+            prev = merged.get(s["id"])
+            if prev and state.steps.get(s["id"], StepState(s["id"])).status == "done" and prev != s:
+                raise WorkflowError(f"{s['id']} je gotov — gotovi koraci se ne mijenjaju")
+            merged[s["id"]] = s
+        ordered = sorted(merged.values(), key=lambda s: s["id"])
+        try:
+            check_steps(ordered, phases)
+        except PlanError as e:
+            raise WorkflowError(str(e)) from e
+        return phases, ordered
+
+    def plan_save(self, phases: list[dict] | None, steps: list[dict], change: str, model: str) -> dict[str, Any]:
+        phases, ordered = self.plan_validate(phases, steps)
+        old = self.plans.load() if self.plans.exists() else Plan(0, [], [], [])
+        plan = self.plans.save(Plan(old.version, phases, ordered, old.history), approved_by="čovjek (potvrda u Claude Codeu)",
+                               change=change, run_id=BY, model=model)
+        state = self.store.load()
+        if state.phase_status == "planning" and plan.steps_for(state.phase):
+            state.phase_status = "executing"
+        state = self._save(state, f"plan v{plan.version}: {change}")
+        n_phase = len(plan.steps_for(state.phase))
+        self._log(step_id="PLAN", title=f"Plan v{plan.version} odobren", agent="planer", model=model,
+                  outcome="INFO", notes=f"{change}. Koraka u aktivnoj fazi {state.phase}: {n_phase}.")
+        return {"ok": True, "version": plan.version, "phase": state.phase, "phase_status": state.phase_status,
+                "steps_in_phase": n_phase}
+
+    def phase_complete(self) -> dict[str, Any]:
+        plan, state = self._plan(), self.store.load()
+        n = state.phase
+        if state.phase_status != "executing":
+            raise WorkflowError(f"faza {n} nije u izvršavanju")
+        open_steps = [s.id for s in plan.steps_for(n) if state.steps.get(s.id, StepState(s.id)).status != "done"]
+        if open_steps:
+            raise WorkflowError(f"faza {n} ima nedovršene korake: {', '.join(open_steps)}")
+        r = self.gate.run("build")
+        if not r.passed:
+            self._log(step_id=f"FAZA {n}", title="Phase gate CRVEN", agent="orkestrator", model="—", outcome="INFO",
+                      test_command="./gradlew build", test_result="CRVENO", notes=r.output_tail[-800:])
+            return {"ok": True, "passed": False, "output_tail": r.output_tail[-3000:]}
+        nxt = min(n + 1, LAST_PHASE)
+        state.phase, state.phase_status = nxt, ("planning" if n < LAST_PHASE else "complete")
+        state.current_step = None
+        self._save(state, f"faza {n} zatvorena")
+        self._log(step_id=f"FAZA {n}", title="Faza zelena i zatvorena", agent="orkestrator", model="—",
+                  outcome="INFO", test_command="./gradlew build", test_result=f"zeleno ({r.duration_s:.1f}s)",
+                  notes=f"zatvoreno uz ljudsko odobrenje; sljedeća faza: {nxt if n < LAST_PHASE else '—'}")
+        return {"ok": True, "passed": True, "next_phase": nxt, "phase_status": state.phase_status}
+
+    def log_note(self, title: str, notes: str, kind: str = "INFO") -> dict[str, Any]:
+        self._log(step_id=kind, title=title[:200], agent="orkestrator", model="—", outcome="INFO", notes=notes[:3000])
+        return {"ok": True}

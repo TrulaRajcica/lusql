@@ -6,9 +6,12 @@ i za orkestrator i za sub-agente.
 
 ## Dva odvojena dijela
 
-- `harness/` — orkestrator (Python). Smije se pisati uz pomoć AI asistenta; to je naš alat.
-- `engine/` — lusql (Java 21, Gradle, JUnit 5). **Piše ga isključivo harness**, kroz korake
-  iz PLAN.md. Nitko ne piše engine kod ručno ni mimo harnessa.
+- **Harness = Claude Code** (odluka `docs/odluke/003`): orkestrator je glavna sesija, postupak je u
+  skillovima `/lusql-step` i `/lusql-phase`, sub-agenti su u `.claude/agents/`, dozvole i hookovi u
+  `.claude/settings.json`, alati u MCP serveru `lusql-harness`. Python u `harness/` su naši alati
+  (MCP, hookovi, policy, state, LOG, trace) i smije se pisati uz pomoć AI asistenta.
+- `engine/` — lusql (Java 21, Gradle, JUnit 5). **Pišu ga isključivo sub-agenti harnessa**, kroz
+  korake iz PLAN.md. Nitko ne piše engine kod ručno ni mimo harnessa — ni glavna sesija.
 
 ## Pravila za engine (sub-agenti)
 
@@ -26,9 +29,12 @@ i za orkestrator i za sub-agente.
 1. Strogo faza po fazu (spec §07). Faza ne počinje dok prethodna nije zelena.
 2. Korak je GOTOV samo kad: compile prolazi + acceptance test prolazi + svi niži testovi prolaze + rezultat odgovara cilju.
 3. Pokvaren korak: najviše onoliko pokušaja koliko piše u fix budžetu, zatim STANI i prijavi.
-4. LOG.md je append-only i piše se odmah nakon svakog koraka. Nikad se ne prepravlja naknadno.
+4. LOG.md je append-only i piše se odmah nakon svakog koraka, ISKLJUČIVO MCP alatom `log_append`
+   (stanje koraka alatima `step_start`/`step_finish`). LOG.md i `state/` se nikad ne uređuju izravno.
 5. Promjena plana ili sučelja, diranje testova, završetak faze i sve destruktivno traži ljudsko odobrenje.
-6. Svaki poziv modela i alata ide u trace (`runs/<run_id>.jsonl`) s modelom, tokenima, cijenom i trajanjem.
+6. Svaki poziv alata i sub-agenta ide u trace (`runs/<sesija>.jsonl`) — to rade hookovi automatski.
+7. Glavna sesija ne piše kod enginea: svaki korak delegira odgovarajućem sub-agentu, a zatim
+   SAMA pokrene green gate (`run_gradle`) — tvrdnji sub-agenta da je test prošao ne vjeruje se.
 
 ## Odabir modela (zadano, harness ga može eskalirati)
 

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "mcp__lusql-harness__run_gradle",
+      "mcp__lusql-harness__harness_status",
+      "mcp__lusql-harness__plan_step",
+      "mcp__lusql-harness__log_tail",
+      "mcp__lusql-harness__plan_validate",
+      "mcp__lusql-harness__step_start",
+      "mcp__lusql-harness__step_finish",
+      "mcp__lusql-harness__step_block",
+      "mcp__lusql-harness__log_note"
+    ],
+    "ask": [
+      "mcp__lusql-harness__plan_save",
+      "mcp__lusql-harness__step_retry",
+      "mcp__lusql-harness__phase_complete"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Edit(./.env)",
+      "WebFetch",
+      "Bash(git push*)",
+      "Bash(rm -rf*)"
+    ]
+  },
+  "enabledMcpjsonServers": ["lusql-harness"],
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "*", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks PreToolUse", "timeout": 20}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "*", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks PostToolUse", "timeout": 20}]}
+    ],
+    "SubagentStart": [
+      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SubagentStart", "timeout": 20}]}
+    ],
+    "SubagentStop": [
+      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SubagentStop", "timeout": 30}]}
+    ],
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SessionStart", "timeout": 20}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks Stop", "timeout": 20}]}
+    ]
+  }
+}

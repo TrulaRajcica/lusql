@@ -40,10 +40,13 @@ def test_popis_alata_i_oznake(root):
         async with mcp.Client(server) as c:
             return (await c.list_tools()).tools
     tools = {t.name: t for t in anyio.run(go)}
-    assert set(tools) == {"run_gradle", "harness_status", "plan_step", "log_tail"}
+    assert set(tools) == {"run_gradle", "harness_status", "plan_step", "log_tail", "step_start", "step_finish",
+                          "step_block", "step_retry", "plan_validate", "plan_save", "phase_complete", "log_note"}
+    assert tools["plan_validate"].annotations.read_only_hint is True
+    assert tools["step_finish"].annotations.read_only_hint is False
     assert tools["harness_status"].annotations.read_only_hint is True
     assert tools["run_gradle"].annotations.destructive_hint is False
-    assert tools["run_gradle"].input_schema["properties"]["command"]["enum"] == ["test", "build"]
+    assert tools["run_gradle"].input_schema["properties"]["command"]["enum"] == ["test", "build", "wrapper"]
 
 
 def test_run_gradle_strukturirano(root):
