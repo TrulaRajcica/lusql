@@ -191,3 +191,17 @@ def test_nedostaju_datoteke_koraka_je_neuspjeh_bez_gatea(wf, project):
     w.step_start("S-001")
     r = w.step_finish("S-001", "tvrdim da je gotovo", [])
     assert r["passed"] is False and "nedostaju datoteke" in r["output_tail"] and gate.calls == []
+
+
+def test_planer_i_recenzent_ulaze_u_ukupni_trosak(wf, project):
+    ev = [{"kind": "subagent.stop", "ts": "2026-12-14T09:00:00", "step_id": None, "agent_type": "planner", "cost_usd": 0.9},
+          {"kind": "subagent.stop", "ts": "2026-12-14T09:30:00", "step_id": None, "agent_type": "reviewer", "cost_usd": 0.1}]
+    (project / "runs" / "s.jsonl").write_text("\n".join(json.dumps(e) for e in ev) + "\n")
+    w, _ = wf(steps=[step("S-001")])                 # plan_save uračuna planera i recenzenta
+    s = StateStore(project / "state").load()
+    assert s.total_cost_usd == pytest.approx(1.0) and "planner $0.9000" in log(project)
+    w.step_start("S-001")
+    w.step_finish("S-001", "ok", [])
+    w.phase_complete()                               # ništa novo: ne broji se dvaput
+    assert StateStore(project / "state").load().total_cost_usd == pytest.approx(1.0)
+    assert "ukupno projekt $1.0000" in log(project)

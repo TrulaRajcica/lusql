@@ -1,0 +1,11 @@
+{
+  "current_step": null,
+  "phase": 0,
+  "phase_status": "executing",
+  "reason": "plan v1: Prvi plan: faze 0–8 i koraci S-001..S-004 za fazu 0.",
+  "steps": {},
+  "total_cost_usd": 0.0,
+  "updated_at": "2026-12-14T14:58:32+00:00",
+  "updated_by": "claude-code",
+  "version": 2
+}

@@ -1,0 +1,20 @@
+{
+  "current_step": null,
+  "phase": 0,
+  "phase_status": "executing",
+  "reason": "S-001 gotov",
+  "steps": {
+    "S-001": {
+      "attempts": 1,
+      "id": "S-001",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-14T14:59:40+00:00",
+      "status": "done"
+    }
+  },
+  "total_cost_usd": 0.008807,
+  "updated_at": "2026-12-14T15:00:48+00:00",
+  "updated_by": "claude-code",
+  "version": 4
+}

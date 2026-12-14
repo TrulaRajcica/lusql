@@ -35,8 +35,11 @@ HUMAN_MCP = {"plan_save", "step_retry", "phase_complete"}   # uvijek potvrda čo
 READ_TOOLS = {"Read", "Glob", "Grep", "LS", "NotebookRead"}
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 NETWORK_TOOLS = {"WebFetch", "WebSearch"}
-PROTECTED = ("LOG.md", "PLAN.md", "state")              # samo MCP alati tijeka koraka
-BASH_WRITE = re.compile(r"((?<![0-9&])>{1,2}(?!&)|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bperl\s+-i|\bdd\b)")
+PROTECTED = re.compile(r"(^|[\s/'\"=])(engine/|LOG\.md|PLAN\.md|state/)")
+WRITE_CMD = re.compile(r"(^|\s)(tee|mv|cp|rm|truncate|dd|install|touch|ln)(\s|$)|\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i")
+REDIRECT = re.compile(r"(?<![0-9&<])>{1,2}(?!&)\s*([^\s;|&]+)")
+# interni alati Claude Codea bez pristupa datotekama (predaja rezultata, popis zadataka, učitavanje shema)
+HARMLESS = {"SubagentHandback", "TodoWrite", "ToolSearch"}
 
 
 def _root(event: dict) -> Path:
@@ -111,8 +114,14 @@ def decide(event: dict) -> tuple[str | None, str]:
         return "deny", "sub-agenti nemaju ljusku; gate pokreni alatom mcp__lusql-harness__run_gradle"
     if tool in NETWORK_TOOLS:
         return "deny", "sub-agenti nemaju pristup mreži"
-    if tool in ("Glob", "Grep") and not raw:
-        return "deny", "navedi parametar path (engine/ ili docs/) — pretraga cijelog projekta nije dopuštena"
+    if tool in HARMLESS:
+        return "allow", "interni alat bez pristupa datotekama"
+    if tool in ("Glob", "Grep") and (not raw or rel == "."):
+        first = str(inp.get("pattern") or "").lstrip("./").split("/", 1)[0]
+        if tool == "Glob" and first in ("engine", "docs"):     # Glob "engine/**/*.java" bez path
+            return "allow", "uzorak je unutar dopuštene mape"
+        return "deny", ("navedi parametar path: engine/ ili docs/ (ili Glob uzorak koji počinje s engine/) — "
+                        "pretraga cijelog projekta nije dopuštena")
     if tool in READ_TOOLS:
         dec, why = classify(Action("read_file", rel if rel else "/izvan"))
         return ("allow", why) if dec is Decision.AUTO else ("deny", why)
@@ -135,11 +144,27 @@ def _decide_main(root: Path, tool: str, inp: dict, rel: str | None, raw: str | N
             return "deny", "engine/ pišu samo sub-agenti harnessa (CLAUDE.md) — delegiraj korak"
         if rel in ("LOG.md", "PLAN.md") or top == "state":
             return "deny", f"{rel} se mijenja samo MCP alatima harnessa (step_*, plan_save, log_note)"
-    if tool == "Bash":
-        cmd = inp.get("command", "")
-        if BASH_WRITE.search(cmd) and re.search(r"(engine/|LOG\.md|PLAN\.md|state/)", cmd):
-            return "deny", "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/ — koristi sub-agente i MCP alate"
+    if tool == "Bash" and bash_writes_protected(inp.get("command", "")):
+        return "deny", "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/ — koristi sub-agente i MCP alate"
     return None, ""
+
+
+def _strip_quoted(cmd: str) -> str:
+    """Makni tijela heredoca i sadržaj navodnika (kod i tekst nisu ciljevi pisanja)."""
+    cmd = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?\n\1\b", " ", cmd, flags=re.S)
+    return re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " Q ", cmd)
+
+
+def bash_writes_protected(cmd: str) -> bool:
+    """Heuristika: piše li naredba u zaštićene putove (preusmjerenje u njih ili naredba za pisanje uz njih)."""
+    plain = _strip_quoted(cmd)
+    for target in REDIRECT.findall(plain):
+        if PROTECTED.search(" " + target):
+            return True
+    for part in re.split(r"&&|\|\||;|\|", plain):
+        if WRITE_CMD.search(part) and PROTECTED.search(part):
+            return True
+    return False
 
 
 def pre_tool_use(event: dict) -> dict:
@@ -242,9 +267,11 @@ def handle(name: str, event: dict) -> dict:
     elif name == "SubagentStart":
         _trace(event, "subagent.start")
     elif name == "SubagentStop":
+        usage = transcript_usage(event.get("agent_transcript_path"))
+        if not event.get("agent_type") and not usage["turns"]:
+            return {}                                     # prazni interni zaustavi — samo šum u traceu
         _trace(event, "subagent.stop", run_id=event.get("session_id"),
-               last_message=(event.get("last_assistant_message") or "")[:500],
-               **transcript_usage(event.get("agent_transcript_path")))
+               last_message=(event.get("last_assistant_message") or "")[:500], **usage)
     elif name in ("SessionStart", "Stop", "SessionEnd"):
         _trace(event, f"session.{name.lower()}", source=event.get("source"))
     return {}

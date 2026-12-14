@@ -74,22 +74,48 @@ class Workflow:
     def _log(self, **kw) -> None:
         self.logbook.append(LogEntry(**kw), now=self.clock())
 
-    def _usage(self, step_id: str, attempt: int) -> tuple[float, int, int, list[str]]:
-        """Zbroj troška sub-agenata za pokušaj, iz svih traceova (korak može trajati kroz više sesija)."""
-        cost, tin, tout, runs = 0.0, 0, 0, []
+    def _subagent_events(self):
         for f in sorted((self.root / "runs").glob("*.jsonl")):
             for line in f.read_text(encoding="utf-8").splitlines():
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("kind") == "subagent.stop" and e.get("step_id") == step_id and e.get("attempt") == attempt:
-                    cost += float(e.get("cost_usd") or 0)
-                    tin += int(e.get("input_tokens") or 0)
-                    tout += int(e.get("output_tokens") or 0)
-                    if e.get("run_id") not in runs:
-                        runs.append(e.get("run_id"))
-        return cost, tin, tout, runs
+                if e.get("kind") == "subagent.stop":
+                    yield e
+
+    def _usage(self, step_id: str, attempt: int) -> tuple[float, str, list[str]]:
+        """Zbroj troška sub-agenata za pokušaj, iz svih traceova (korak može trajati kroz više sesija)."""
+        cost, t, runs = 0.0, {"in": 0, "cache_r": 0, "cache_w": 0, "out": 0}, []
+        for e in self._subagent_events():
+            if e.get("step_id") == step_id and e.get("attempt") == attempt:
+                cost += float(e.get("cost_usd") or 0)
+                t["in"] += int(e.get("input_tokens") or 0)
+                t["cache_r"] += int(e.get("cache_read_tokens") or 0)
+                t["cache_w"] += int(e.get("cache_write_tokens") or 0)
+                t["out"] += int(e.get("output_tokens") or 0)
+                if e.get("run_id") and e.get("run_id") not in runs:
+                    runs.append(e.get("run_id"))
+        tokens = f"tokeni ulaz {t['in']} + cache čitanje {t['cache_r']} + cache upis {t['cache_w']}, izlaz {t['out']}"
+        return cost, tokens, runs
+
+    def _overhead(self, state: HarnessState) -> tuple[float, str]:
+        """Sub-agenti izvan koraka (planer, recenzent) od zadnjeg obračuna: uračunaj u ukupni trošak."""
+        since = state.overhead_counted_until or ""
+        per: dict[str, float] = {}
+        latest = since
+        for e in self._subagent_events():
+            if e.get("step_id") is None and e.get("agent_type") and str(e.get("ts", "")) > since:
+                per[e["agent_type"]] = per.get(e["agent_type"], 0.0) + float(e.get("cost_usd") or 0)
+                latest = max(latest, str(e.get("ts", "")))
+        state.overhead_counted_until = latest or None
+        total = sum(per.values())
+        state.total_cost_usd += total
+        return total, ", ".join(f"{k} ${v:.4f}" for k, v in sorted(per.items())) or "—"
+
+    def _step_costs(self, steps) -> list[float]:
+        ids = {s.id for s in steps}
+        return [float(e.get("cost_usd") or 0) for e in self._subagent_events() if e.get("step_id") in ids]
 
     def _minutes(self, st: StepState) -> float:
         if not st.started_at:
@@ -172,7 +198,7 @@ class Workflow:
                                                       "nedostaju datoteke koraka: " + ", ".join(missing))], "provjera datoteka"
         else:
             passed, results, cmd = self._gates(step)
-        cost, tin, tout, runs = self._usage(step_id, st.attempts)
+        cost, tokens, runs = self._usage(step_id, st.attempts)
         result_txt = " / ".join(f"{r.name}: {'zeleno' if r.passed else 'CRVENO'} ({r.duration_s:.1f}s)" for r in results)
 
         if passed:
@@ -182,7 +208,7 @@ class Workflow:
             self._save(state, f"{step_id} gotov")
             self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
                       outcome="PASS", test_command=cmd, test_result=result_txt, attempts=st.attempts,
-                      files=files, cost_usd=cost, notes=f"{summary[:800]} (tokeni ulaz/izlaz: {tin}/{tout})",
+                      files=files, cost_usd=cost, notes=f"{summary[:800]} ({tokens})",
                       run_id=", ".join(runs))
             return {"ok": True, "status": "done", "passed": True, "gate": result_txt, "cost_usd": round(cost, 6)}
 
@@ -208,7 +234,7 @@ class Workflow:
         st = state.steps.get(step_id)
         if st is None or st.status != "in_progress":
             raise WorkflowError(f"{step_id} nije u tijeku")
-        cost, _, _, runs = self._usage(step_id, st.attempts)
+        cost, _, runs = self._usage(step_id, st.attempts)
         return self._block(state, step, st, f"sub-agent je prijavio blokadu: {reason}. Nedostaje: {missing}",
                            cost=cost, runs=runs)
 
@@ -262,10 +288,12 @@ class Workflow:
         state = self.store.load()
         if state.phase_status == "planning" and plan.steps_for(state.phase):
             state.phase_status = "executing"
+        extra, breakdown = self._overhead(state)
         state = self._save(state, f"plan v{plan.version}: {change}")
         n_phase = len(plan.steps_for(state.phase))
         self._log(step_id="PLAN", title=f"Plan v{plan.version} odobren", agent="planer", model=model,
-                  outcome="INFO", notes=f"{change}. Koraka u aktivnoj fazi {state.phase}: {n_phase}.")
+                  outcome="INFO", cost_usd=extra,
+                  notes=f"{change}. Koraka u aktivnoj fazi {state.phase}: {n_phase}. Sub-agenti izvan koraka: {breakdown}.")
         return {"ok": True, "version": plan.version, "phase": state.phase, "phase_status": state.phase_status,
                 "steps_in_phase": n_phase}
 
@@ -285,10 +313,15 @@ class Workflow:
         nxt = min(n + 1, LAST_PHASE)
         state.phase, state.phase_status = nxt, ("planning" if n < LAST_PHASE else "complete")
         state.current_step = None
+        extra, breakdown = self._overhead(state)
+        phase_cost = sum(self._step_costs(plan.steps_for(n)))
         self._save(state, f"faza {n} zatvorena")
         self._log(step_id=f"FAZA {n}", title="Faza zelena i zatvorena", agent="orkestrator", model="—",
                   outcome="INFO", test_command="./gradlew build", test_result=f"zeleno ({r.duration_s:.1f}s)",
-                  notes=f"zatvoreno uz ljudsko odobrenje; sljedeća faza: {nxt if n < LAST_PHASE else '—'}")
+                  cost_usd=extra,
+                  notes=f"zatvoreno uz ljudsko odobrenje; sljedeća faza: {nxt if n < LAST_PHASE else '—'}. "
+                        f"Trošak koraka faze ${phase_cost:.4f}; sub-agenti izvan koraka: {breakdown}; "
+                        f"ukupno projekt ${state.total_cost_usd:.4f}.")
         return {"ok": True, "passed": True, "next_phase": nxt, "phase_status": state.phase_status}
 
     def log_note(self, title: str, notes: str, kind: str = "INFO") -> dict[str, Any]:

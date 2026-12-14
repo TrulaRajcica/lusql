@@ -127,3 +127,32 @@ def test_subagent_stop_racuna_trosak_iz_transkripta(root, tmp_path):
     assert rec["kind"] == "subagent.stop" and rec["step_id"] == "S-001" and rec["attempt"] == 1
     assert rec["cost_usd"] == pytest.approx(3.0) and rec["turns"] == 1
     assert w.step_finish("S-001", "ok", [])["cost_usd"] == pytest.approx(3.0)   # step_finish ga uračuna
+
+
+@pytest.mark.parametrize("cmd,writes", [
+    ("echo x >> LOG.md", True),
+    ("echo x > state/state.json", True),
+    ("sed -i '' s/a/b/ engine/A.java", True),
+    ("cp /tmp/A.java engine/src/A.java", True),
+    ("rm -rf state/checkpoints", True),
+    ("cd engine && touch Foo.java", False),                   # cd u engine pa relativni put: heuristika ga ne vidi
+    ("grep -n x PLAN.md LOG.md | head", False),
+    ("python3 -c \"import re; re.sub(r'<[^>]+>', '', open('PLAN.md').read())\"", False),
+    ("cat <<'X' > /tmp/p.py\nopen('LOG.md','a').write('x')\nX", False),   # tijelo heredoca nije cilj
+    ("ls state/ 2>&1 | head", False),
+    ("cat LOG.md > /tmp/kopija.md", False),
+])
+def test_heuristika_ljuske(cmd, writes):
+    assert hooks.bash_writes_protected(cmd) is writes
+
+
+def test_interni_alati_i_glob_uzorak(root):
+    assert decision(ev("SubagentHandback", result="DONE")) == "allow"
+    assert decision(ev("Glob", pattern="engine/**/*.java")) == "allow"
+    assert decision(ev("Glob", pattern="**/*.py")) == "deny"
+    assert decision(ev("Glob", pattern="*.java", path=".")) == "deny"
+
+
+def test_prazni_interni_subagent_stop_se_ne_biljezi(root):
+    hooks.handle("SubagentStop", {"session_id": "sess", "agent_id": "x", "agent_type": ""})
+    assert not (root / "runs" / "sess.jsonl").exists()

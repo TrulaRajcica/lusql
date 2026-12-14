@@ -45,6 +45,7 @@ class HarnessState:
     current_step: str | None = None
     steps: dict[str, StepState] = field(default_factory=dict)
     total_cost_usd: float = 0.0
+    overhead_counted_until: str | None = None   # planer/recenzent uračunati do ovog trenutka (ts tracea)
     updated_at: str | None = None
     updated_by: str | None = None
     reason: str | None = None
