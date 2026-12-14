@@ -31,17 +31,16 @@ class ReplTest {
     }
 
     @Test
-    void echoesInput() throws IOException {
-        List<String> lines = Arrays.asList(run("hello\n").split("\\R"));
-        assertTrue(lines.stream().anyMatch(l -> l.endsWith("hello")));
-        assertTrue(run("hello\n").contains(Repl.PROMPT + "hello"));
+    void executesStatementAfterPrompt() throws IOException {
+        assertTrue(run("CREATE TABLE t (a INTEGER);\n").contains(Repl.PROMPT + "OK"));
     }
 
     @Test
-    void blankLinesNotEchoed() throws IOException {
-        String out = run("\n   \nhi\n");
-        assertEquals(Repl.BANNER + System.lineSeparator()
-                + Repl.PROMPT + Repl.PROMPT + Repl.PROMPT + "hi" + System.lineSeparator()
+    void blankLinesProduceNoOutput() throws IOException {
+        String ls = System.lineSeparator();
+        String out = run("\n   \nDROP TABLE nope;\n");
+        assertEquals(Repl.BANNER + ls
+                + Repl.PROMPT + Repl.PROMPT + Repl.PROMPT + "error: no such table: nope" + ls
                 + Repl.PROMPT, out);
     }
 

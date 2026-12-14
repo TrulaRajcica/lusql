@@ -24,22 +24,25 @@ class ScriptRunnerTest {
     }
 
     @Test
-    void echoesNonBlankLines() {
-        assertEquals("a\nb\n", ScriptRunner.runScript("a\n\n  b  \n"));
+    void executesStatementsSkippingBlankLines() {
+        assertEquals("OK\n1 row inserted\n", ScriptRunner.runScript(new com.algebra.lusql.engine.Engine(),
+                "CREATE TABLE t (a INTEGER);\n\n  INSERT INTO t VALUES (1);  \n"));
     }
 
     @Test
     void emptyScript() {
-        assertEquals("", ScriptRunner.runScript(""));
+        assertEquals("", ScriptRunner.runScript(new com.algebra.lusql.engine.Engine(), ""));
+        assertEquals("", ScriptRunner.runScript(new com.algebra.lusql.engine.Engine(), "  \n-- samo komentar\n"));
     }
 
     @Test
     void runsFile(@TempDir Path dir) throws Exception {
         Path f = dir.resolve("s.sql");
-        Files.writeString(f, "SELECT 1;\nx", StandardCharsets.UTF_8);
+        Files.writeString(f, "CREATE TABLE t (a INTEGER);\nINSERT INTO t VALUES (1000);\nSELECT a FROM t;",
+                StandardCharsets.UTF_8);
         int[] code = new int[1];
         String out = capture(new String[] {f.toString()}, code);
-        assertEquals("SELECT 1;\nx\n", out);
+        assertEquals("OK\n1 row inserted\na\n----\n1000\n(1 row)\n", out);
         assertEquals(0, code[0]);
     }
 

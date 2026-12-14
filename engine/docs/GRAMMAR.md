@@ -109,6 +109,8 @@ Posljedice:
 - Literal `NULL` je dopušten na mjestu primarnog izraza, pa `a = NULL` parsira. Značenje NULL-a
   (trovrijednosna logika) se računa u fazi 4, a parser ga ne mijenja.
 
+Dubina ugniježđenja izraza (zagrade i `NOT`) ograničena je na `Parser.MAX_EXPRESSION_DEPTH = 200`.
+
 ## Tipovi
 
 | Ime u SQL-u | Tip u katalogu | Java nositelj | Napomena |
@@ -163,6 +165,7 @@ Parserske greške (`<x>` je `end of input` na kraju ulaza, `'tekst'` za string, 
 - `expected = but found <x>`
 - `expected expression but found <x>`
 - `expected NULL but found <x>`
+- `expression nested too deeply (max 200)`
 
 ## Primjeri
 

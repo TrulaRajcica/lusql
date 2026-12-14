@@ -26,8 +26,12 @@ public final class Parser {
     private static final int BP_CMP = 5;
     private static final int BP_PRIMARY = 6;
 
+    /** Najveća dubina ugniježđenja izraza (zagrade i NOT). */
+    public static final int MAX_EXPRESSION_DEPTH = 200;
+
     private final List<Token> tokens;
     private int pos;
+    private int depth;
 
     private Parser(List<Token> tokens) {
         this.tokens = Objects.requireNonNull(tokens);
@@ -365,6 +369,20 @@ public final class Parser {
      * čime se provode neasocijativnost usporedbi i "najviše jedan IS" iz gramatike.
      */
     private Expr parseExpression(int minBindingPower) {
+        depth++;
+        try {
+            if (depth > MAX_EXPRESSION_DEPTH) {
+                Token t = peek();
+                throw new ParseException(
+                        "expression nested too deeply (max " + MAX_EXPRESSION_DEPTH + ")", t.line(), t.column());
+            }
+            return parseExpressionBody(minBindingPower);
+        } finally {
+            depth--;
+        }
+    }
+
+    private Expr parseExpressionBody(int minBindingPower) {
         Expr left;
         int level;
         if (acceptKeyword("NOT")) {

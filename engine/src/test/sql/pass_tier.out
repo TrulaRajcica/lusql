@@ -1,0 +1,149 @@
+OK
+1 row inserted
+OK
+a | b | c
+--+---+-----
+1 | x | NULL
+(1 row)
+error: table already exists: t
+error: no such table: nope
+OK
+error: duplicate column: a
+error: parse error at line 1, column 20: unknown type: FOO
+OK
+error: no such table: t
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+name | age
+-----+----
+Cy   | 40
+(1 row)
+id   | name | age  | city_id
+-----+------+------+--------
+1    | Ada  | 30   | 10
+2    | Ben  | NULL | 10
+3    | Cy   | 40   | 20
+1000 | Zoe  | 30   | NULL
+(4 rows)
+age  | name
+-----+-----
+30   | Ada
+NULL | Ben
+40   | Cy
+30   | Zoe
+(4 rows)
+name
+----
+Ada
+Zoe
+(2 rows)
+name
+----
+Cy
+(1 row)
+name
+----
+Ada
+Zoe
+(2 rows)
+name
+----
+Ada
+Cy
+Zoe
+(3 rows)
+name
+----
+Cy
+(1 row)
+id
+--
+1
+(1 row)
+id
+----
+2
+3
+1000
+(3 rows)
+id
+--
+1
+2
+(2 rows)
+id
+--
+1
+2
+3
+(3 rows)
+id
+----
+1000
+(1 row)
+id
+----
+3
+1000
+(2 rows)
+name
+----
+Ben
+(1 row)
+name
+----
+Ada
+(1 row)
+name
+----
+Ada
+Cy
+(2 rows)
+name
+----
+Ada
+(1 row)
+error: type mismatch: cannot compare INTEGER with TEXT
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+name
+----
+Zoe
+(1 row)
+1 row inserted
+1 row updated
+age
+---
+23
+(1 row)
+1 row deleted
+0 rows updated
+1 row updated
+error: type mismatch: column age is INTEGER but value is TEXT
+age
+---
+30
+(1 row)
+1 row inserted
+id | name | age  | city_id
+---+------+------+--------
+2  | x    | NULL | 10
+(1 row)
+1 row inserted
+id | name | age  | city_id
+---+------+------+--------
+5  | Eve  | NULL | NULL
+(1 row)
+error: type mismatch: column age is INTEGER but value is TEXT
+name
+----
+(0 rows)
+4 rows deleted
+id | user_id | total
+---+---------+------
+(0 rows)

@@ -381,3 +381,140 @@ Append-only. Piše ga harness nakon svakog koraka; ne uređuje se ručno.
 - **cijena:** $0.2050
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 4. Trošak koraka faze $0.9900; sub-agenti izvan koraka: reviewer $0.2050; ukupno projekt $8.1615.
+
+## PLAN — Plan v6 odobren   (2026-12-14 16:47 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $5.0023
+- **run:** —
+- **bilješke:** Koraci faze 4 (S-401..S-409): S-401 ograničenje dubine izraza u parseru (nalaz recenzije faze 3), zatim Values/Bool3, binder, analyzer, executor, SELECT, Engine fasada, REPL i golden pass_tier.. Koraka u aktivnoj fazi 4: 9. Sub-agenti izvan koraka: planner $5.0023.
+
+## ODLUKA — Odobrena izmjena 5 postojećih testova u S-408   (2026-12-14 16:58 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Odobrena izmjena 5 postojećih testova u S-408 (ReplTest.echoesInput, ReplTest.blankLinesNotEchoed, ScriptRunnerTest.echoesNonBlankLines, ScriptRunnerTest.emptyScript, ScriptRunnerTest.runsFile) — echo kostur iz faze 0 zamjenjuje se pravim engineom, kako je najavljeno u out_of_scope S-004; svaka metoda dobiva tvrdnju iste jačine, ostali testovi ostaju doslovno isti.
+
+## S-401 — Parser: ograničenje dubine ugniježđenja izraza (zagrade i NOT) uz ParseException s pozicijom   (2026-12-14 16:59 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/docs/GRAMMAR.md, engine/src/test/java/com/algebra/lusql/parser/ParserDepthTest.java
+- **test:** `./gradlew test --tests *ParserDepthTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1270
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Parser ograničava dubinu izraza na MAX_EXPRESSION_DEPTH = 200 (brojač u parseExpression, depth-- u finally); preduboki izraz daje ParseException "expression nested too deeply (max 200)" s pozicijom; ParserDepthTest (1)-(7); GRAMMAR.md dopunjen. (tokeni ulaz 10 + cache čitanje 93526 + cache upis 30631, izlaz 4104)
+
+## S-402 — Bool3 i Values: jedini helper za usporedbu vrijednosti (equals/compareTo) i trovrijednosnu logiku   (2026-12-14 17:00 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/catalog/Bool3.java, engine/src/main/java/com/algebra/lusql/catalog/Values.java, engine/src/test/java/com/algebra/lusql/catalog/ValuesTest.java
+- **test:** `./gradlew test --tests *ValuesTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.2586
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Bool3 (Kleene not/and/or, isTrue, toBoolean, of/ofNullable) i Values (compare preko compareTo bez oduzimanja, eq..ge s NULL -> UNKNOWN, toBool3, compatible); ValuesTest pokriva točke 1-8. (tokeni ulaz 12 + cache čitanje 77930 + cache upis 21437, izlaz 6790)
+
+## S-403 — Vezanje i provjera tipova izraza (BoundExpr) + evaluator s trovrijednosnom logikom   (2026-12-14 17:03 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/analyzer/AnalysisException.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundExpr.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundColumn.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundLiteral.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundComparison.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundLogical.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundNot.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundIsNull.java, engine/src/main/java/com/algebra/lusql/analyzer/ExpressionBinder.java, engine/src/main/java/com/algebra/lusql/executor/Evaluator.java, engine/src/test/java/com/algebra/lusql/analyzer/BoundExprBinderTest.java, engine/src/test/java/com/algebra/lusql/executor/BoundExprEvaluatorTest.java
+- **test:** `./gradlew test --tests *BoundExpr* && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.4917
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** ExpressionBinder veže Expr na sealed BoundExpr (pozicija + statički tip, točne poruke, lijevo prvo) i Evaluator s trovrijednosnom logikom kroz Values/Bool3 (matches samo na TRUE). Sitnice izvan ugovora: NPE za null op/operand/type u recordima, NULL literal -> BoundLiteral.NULL, nedostižne grane nad BinaryOp bacaju IllegalStateException. (tokeni ulaz 22 + cache čitanje 285782 + cache upis 33313, izlaz 13396)
+
+## S-404 — Analyzer: vezanje i provjera svih sedam naredbi prije izvršavanja (validate-then-apply)   (2026-12-14 17:05 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/analyzer/BoundStatement.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundCreateTable.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundDropTable.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundAlterAddColumn.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundInsert.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundUpdate.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundDelete.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundSelect.java, engine/src/main/java/com/algebra/lusql/analyzer/Analyzer.java, engine/src/test/java/com/algebra/lusql/analyzer/AnalyzerTest.java
+- **test:** `./gradlew test --tests *AnalyzerTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.5783
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Analyzer + 7 BoundStatement recorda (sealed, kopiraju nizove/liste); samo čita Catalog, bez cache-a, redoslijed provjera i točne AnalysisException poruke po ugovoru. Otvorene odluke: recordi s nizovima nemaju vlastiti equals (test koristi assertArrayEquals), accessori vraćaju interni niz; kvalificirani stupac u SELECT odbija se porukom ExpressionBindera. (tokeni ulaz 22 + cache čitanje 296853 + cache upis 39222, izlaz 16139)
+
+## S-405 — Executor: DDL i INSERT/UPDATE/DELETE kroz StorageEngine + Result s renderiranjem   (2026-12-14 17:07 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/executor/Result.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/executor/ExecutorResultTest.java, engine/src/test/java/com/algebra/lusql/executor/ExecutorDmlTest.java
+- **test:** `./gradlew test --tests *Executor*Test && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1946
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Result (render, defenzivne kopije) i Executor (DDL, INSERT, dvofazni UPDATE/DELETE: prvo skupljanje pa mijenjanje; SELECT privremeno UnsupportedOperationException do S-406); ExecutorResultTest i ExecutorDmlTest. (tokeni ulaz 14 + cache čitanje 138418 + cache upis 32868, izlaz 9860)
+
+## S-406 — Executor: SELECT nad jednom tablicom kroz Volcano operatore SeqScan -> Filter -> Project   (2026-12-14 17:08 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/executor/Operator.java, engine/src/main/java/com/algebra/lusql/executor/SeqScan.java, engine/src/main/java/com/algebra/lusql/executor/Filter.java, engine/src/main/java/com/algebra/lusql/executor/Project.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/executor/ExecutorSelectTest.java
+- **test:** `./gradlew test --tests *ExecutorSelectTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1779
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Operator, SeqScan, Filter, Project (re-openable, lijeni, IllegalStateException prije open/nakon close); Executor BoundSelect gradi Project(Filter(SeqScan)) s close u finally; ExecutorSelectTest slučajevi 1-8. (tokeni ulaz 14 + cache čitanje 167866 + cache upis 33473, izlaz 7740)
+
+## S-407 — Engine fasada (execute) + SqlException + StatementSplitter   (2026-12-14 17:09 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/engine/SqlException.java, engine/src/main/java/com/algebra/lusql/engine/StatementSplitter.java, engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/test/java/com/algebra/lusql/engine/EngineTest.java, engine/src/test/java/com/algebra/lusql/engine/EngineStatementSplitterTest.java
+- **test:** `./gradlew test --tests *Engine*Test && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1783
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Engine fasada (parse -> analyze -> execute; ParseException/AnalysisException/CatalogException/StorageException -> SqlException s istom porukom; tableNames, schemaSql), SqlException i StatementSplitter (split, isComplete); EngineTest i EngineStatementSplitterTest. (tokeni ulaz 20 + cache čitanje 207507 + cache upis 27888, izlaz 8779)
+
+## S-408 — REPL i script mode spojeni na Engine (naredbe do ';', meta-naredbe, greške kao tekst)   (2026-12-14 17:10 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/cli/Repl.java, engine/src/main/java/com/algebra/lusql/cli/ScriptRunner.java, engine/src/main/java/com/algebra/lusql/cli/Main.java, engine/src/test/java/com/algebra/lusql/cli/ReplTest.java, engine/src/test/java/com/algebra/lusql/cli/ScriptRunnerTest.java, engine/src/test/java/com/algebra/lusql/cli/ReplEngineTest.java
+- **test:** `./gradlew test --tests com.algebra.lusql.cli.* && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.1297
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** REPL i script mode izvršavaju SQL kroz Engine (naredbe do ';' preko više redaka, continuation prompt, meta-naredbe .help/.tables/.schema/.exit, greške kao "error: ..." uz nastavak petlje); ReplEngineTest dodan; 5 odobrenih echo test metoda zamijenjeno prema (d) (diff provjerio orkestrator, ostali testovi netaknuti). (tokeni ulaz 8 + cache čitanje 63549 + cache upis 23401, izlaz 6480)
+
+## S-409 — Golden skripta pass_tier.sql -> pass_tier.out, provjerena u JUnit testu   (2026-12-14 17:12 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/sql/pass_tier.sql, engine/src/test/sql/pass_tier.out, engine/src/test/java/com/algebra/lusql/PassTierGoldenTest.java
+- **test:** `./gradlew test --tests *PassTierGoldenTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.2836
+- **run:** a2dfc87f-ce15-4276-87c2-7c91dbd7c67e
+- **bilješke:** Golden pass_tier.sql (DDL, fikstura §12, SELECT i DML varijacije) i ručno izvedena pass_tier.out; PassTierGoldenTest (runScript, Main.run script mode, pokrivenost). Golden prošao iz prve, bez ispravki golden datoteke i bez grešaka enginea. (tokeni ulaz 24 + cache čitanje 388542 + cache upis 46298, izlaz 12893)
+
+## INFO — Recenzija faze 4: OK   (2026-12-14 17:14 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Recenzent: OK, s manjim napomenama. Pravila iz CLAUDE.md su čista: nema == nad vrijednostima, NULL logika prolazi samo na TRUE, RID-ovi su tombstone, vrijedi validate-then-apply, testovi nisu oslabljeni. S-401 granica dubine pokriva sve rekurzivne putove. Executor ne mijenja storage tijekom scana. Golden pass_tier.out ručno je provjeren prema render() i §12 i nema razilaženja. Diff S-408 provjerio je orkestrator: promijenjeno je samo 5 odobrenih metoda.
+Napomene (NISKA/INFO):
+(1) Dugi lanci AND/OR daju lijevo-duboko stablo, a rekurzija u binderu, evaluatoru i AstPrinteru može dati StackOverflowError koji ScriptRunner i REPL ne hvataju. Kandidat za fazu 8.
+(2) Accessori BoundUpdate/BoundSelect/BoundInsert vraćaju interne nizove. Konstruktor klonira po ugovoru, a executor ih ne mutira.
+(3) CREATE i DROP nisu simetrični po redoslijedu catalog/storage. Analyzer to prethodno isključuje.
+(4) ReplTest.eofEndsNormally je slab, ali ostaje doslovno isti po ugovoru.
+(5) Tekst većine poruka grešaka u goldenu dolazi iz ugovora, ne iz §12.
+(6) Repl miješa println i \n (Windows).
+
+## FAZA 4 — Faza zelena i zatvorena   (2026-12-14 17:14 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (0.5s)
+- **pokušaji:** 0
+- **cijena:** $0.2586
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 5. Trošak koraka faze $2.4198; sub-agenti izvan koraka: reviewer $0.2586; ukupno projekt $15.8422.

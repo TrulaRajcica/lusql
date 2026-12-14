@@ -26,7 +26,7 @@ public final class Main {
                 out.println("error: cannot read file: " + args[0]);
                 return 1;
             }
-            out.print(ScriptRunner.runScript(content));
+            out.print(ScriptRunner.runScript(new com.algebra.lusql.engine.Engine(), content));
             return 0;
         }
         out.println("usage: lusql [script.sql]");
