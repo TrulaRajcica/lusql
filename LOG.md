@@ -291,3 +291,93 @@ Append-only. Piše ga harness nakon svakog koraka; ne uređuje se ručno.
 - **cijena:** $0.1246
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 3. Trošak koraka faze $0.5741; sub-agenti izvan koraka: reviewer $0.1246; ukupno projekt $4.3228.
+
+## PLAN — Plan v5 odobren   (2026-12-14 16:08 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $2.6437
+- **run:** —
+- **bilješke:** Koraci faze 3 (Parser): S-301..S-306; S-304 iz spec podijeljen na DDL (S-304) i DML/SELECT (S-305), doc je S-306. Koraka u aktivnoj fazi 3: 6. Sub-agenti izvan koraka: planner $2.6437.
+
+## S-301 — Tokenizer: ključne riječi, identifikatori, literali, operatori i pozicije   (2026-12-14 16:11 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/lexer/TokenType.java, engine/src/main/java/com/algebra/lusql/lexer/Token.java, engine/src/main/java/com/algebra/lusql/lexer/LexException.java, engine/src/main/java/com/algebra/lusql/lexer/Lexer.java, engine/src/test/java/com/algebra/lusql/lexer/LexerTest.java
+- **test:** `./gradlew test --tests *LexerTest && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.1239
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Implementiran ručni Lexer (TokenType, Token, LexException, Lexer s 22 rezervirane riječi, pozicijama, komentarima i leksičkim greškama s pozicijom) uz LexerTest koji pokriva acceptance točke 1-9. (tokeni ulaz 8 + cache čitanje 47943 + cache upis 21493, izlaz 6536)
+
+## S-302 — Sealed AST čvorovi (recordi) i AstPrinter   (2026-12-14 16:12 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/Expr.java, engine/src/main/java/com/algebra/lusql/parser/ColumnRef.java, engine/src/main/java/com/algebra/lusql/parser/Literal.java, engine/src/main/java/com/algebra/lusql/parser/BinaryOp.java, engine/src/main/java/com/algebra/lusql/parser/BinaryExpr.java, engine/src/main/java/com/algebra/lusql/parser/NotExpr.java, engine/src/main/java/com/algebra/lusql/parser/IsNullExpr.java, engine/src/main/java/com/algebra/lusql/parser/Statement.java, engine/src/main/java/com/algebra/lusql/parser/ColumnDef.java, engine/src/main/java/com/algebra/lusql/parser/CreateTableStmt.java, engine/src/main/java/com/algebra/lusql/parser/DropTableStmt.java, engine/src/main/java/com/algebra/lusql/parser/AlterTableAddColumnStmt.java, engine/src/main/java/com/algebra/lusql/parser/InsertStmt.java, engine/src/main/java/com/algebra/lusql/parser/Assignment.java, engine/src/main/java/com/algebra/lusql/parser/UpdateStmt.java, engine/src/main/java/com/algebra/lusql/parser/DeleteStmt.java, engine/src/main/java/com/algebra/lusql/parser/SelectStmt.java, engine/src/main/java/com/algebra/lusql/parser/AstPrinter.java, engine/src/test/java/com/algebra/lusql/parser/AstTest.java
+- **test:** `./gradlew test --tests *AstTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1530
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Dodana sealed AST hijerarhija (Expr i Statement recordi s validacijama i dubokim nepromjenjivim kopijama), BinaryOp i AstPrinter s iscrpnim switchom bez default grane; AstTest pokriva svih 8 acceptance točaka. (tokeni ulaz 8 + cache čitanje 59383 + cache upis 20524, izlaz 9575)
+
+## S-303 — Parser izraza: precedence climbing (OR < AND < NOT < IS NULL < usporedbe)   (2026-12-14 16:14 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/ParseException.java, engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/src/test/java/com/algebra/lusql/parser/ExpressionParserTest.java
+- **test:** `./gradlew test --tests *ExpressionParserTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.4011
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Dodani ParseException i Parser.parseExpression s precedence climbingom (OR bp1 < AND bp2 < NOT bp3 prefiks < IS [NOT] NULL bp4 postfiks jednom < usporedbe bp5 neasocijativne); greške lexera prevode se u ParseException s istom pozicijom; ExpressionParserTest pokriva svih 11 točaka. (tokeni ulaz 18 + cache čitanje 186506 + cache upis 32030, izlaz 10181)
+
+## S-304 — DDL pravila (CREATE/DROP/ALTER) i ulazne točke parse/parseAll   (2026-12-14 16:15 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/src/test/java/com/algebra/lusql/parser/DdlParserTest.java
+- **test:** `./gradlew test --tests *DdlParserTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (0.9s)
+- **pokušaji:** 1
+- **cijena:** $0.1207
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Parser dobio parse i parseAll (nad tokenima) te DDL pravila CREATE TABLE, DROP TABLE [IF EXISTS], ALTER TABLE ADD COLUMN s porukama i pozicijama grešaka; DML grane privremeno UnsupportedOperationException("not implemented: S-305"); DdlParserTest. (tokeni ulaz 10 + cache čitanje 81551 + cache upis 20713, izlaz 6075)
+
+## S-305 — DML i SELECT pravila + testovi neispravnog unosa   (2026-12-14 16:16 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/src/test/java/com/algebra/lusql/parser/DmlParserTest.java, engine/src/test/java/com/algebra/lusql/parser/MalformedInputParserTest.java
+- **test:** `./gradlew test --tests *ParserTest && ./gradlew test` → test: zeleno (0.5s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1616
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Parser parsira INSERT (višeredni VALUES, opcionalni popis stupaca), UPDATE, DELETE i SELECT (* ili popis stupaca) s opcionalnim WHERE-om kroz postojeći parser izraza; UnsupportedOperationException uklonjen; DmlParserTest i MalformedInputParserTest. (tokeni ulaz 14 + cache čitanje 138392 + cache upis 26581, izlaz 8126)
+
+## S-306 — Dokumentacija gramatike podskupa (GRAMMAR.md) provjerena testom   (2026-12-14 16:19 UTC)
+- **ishod:** PASS
+- **agent / model:** docs-agent / claude-haiku-5-5
+- **promijenjeno:** engine/docs/GRAMMAR.md, engine/src/test/java/com/algebra/lusql/parser/GrammarDocTest.java
+- **test:** `./gradlew test --tests *GrammarDocTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.0s)
+- **pokušaji:** 1
+- **cijena:** $0.0297
+- **run:** 3eec00d1-a62c-49ee-ad1d-50aa2d61d39f
+- **bilješke:** Napisan engine/docs/GRAMMAR.md (7 sekcija, EBNF naredbi i izraza, precedencija, tipovi, greške, ```sql primjeri svih 7 naredbi, ```sql-invalid blok od 26 redaka) i GrammarDocTest (5 testova) koji ga provjerava protiv parsera; bez promjena produkcijskog koda. (tokeni ulaz 20 + cache čitanje 466650 + cache upis 77247, izlaz 30709)
+
+## INFO — Recenzija faze 3: OK   (2026-12-14 16:19 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Reviewer: sučelja S-301..S-306 i precedencija odgovaraju ugovorima; testovi nisu oslabljeni (nema @Disabled ni preširokih assertThrows); nema == nad vrijednostima; postojeći testovi faza 0-2 i catalog/storage/cli kod nisu dirani; GRAMMAR.md se slaže s parserom; build zelen. Jedan nalaz niske težine (izvan acceptancea, nije potvrđen izvođenjem): Parser.java:367-419 i 452-457, rekurzivni spust nema ograničenje dubine pa vrlo duboko ugniježđen unos ((((... ili NOT NOT ... može baciti StackOverflowError umjesto ParseException; prijedlog: ograničenje dubine ili dokumentiranje u budućem koraku. Napomena: reviewer nije čitao LexerTest, AstTest, DdlParserTest i DmlParserTest (zeleni u gateu).
+
+## FAZA 3 — Faza zelena i zatvorena   (2026-12-14 16:20 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (0.5s)
+- **pokušaji:** 0
+- **cijena:** $0.2050
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 4. Trošak koraka faze $0.9900; sub-agenti izvan koraka: reviewer $0.2050; ukupno projekt $8.1615.
