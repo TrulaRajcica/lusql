@@ -4,7 +4,7 @@ Generira ga harness iz `state/plan.json` (ne uređuje se ručno). Svaka promjena
 ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` u tijeku,
 `[!]` blokirano (stop & report), `[ ]` čeka.
 
-**Aktivna faza:** 1 (planning) · **verzija plana:** 1
+**Aktivna faza:** 2 (planning) · **verzija plana:** 3
 
 ## Faze
 
@@ -69,8 +69,81 @@ ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` 
 - **fix budget:** 2 pokušaja / 10 min, zatim stop & report
 
 
+## Faza 1 — Metadata / Catalog
+
+**Cilj:** Catalog opisuje tablice (stupci, tipovi, nullable, definicije indeksa) bez podataka; sustav tipova s NULL-om. Verificira se isključivo kroz Java API (parser još ne postoji).
+
+### [x] S-101 — Type enum: carrier i accepts, NULL za svaki tip
+
+- **goal:** Postoji zatvoren enum Type u kojem je svaki SQL tip mapiran na Java carrier, a NULL je prihvatljiva vrijednost za svaki tip.
+- **sub-agent · model:** storage-agent · `claude-haiku-5-5` — Mehanički, potpuno specificiran enum s dvije metode (spec §07 S-101: Haiku, mechanical; CLAUDE.md: haiku).
+- **files:** `engine/src/main/java/com/algebra/lusql/catalog/Type.java`, `engine/src/test/java/com/algebra/lusql/catalog/TypeTest.java`
+- **interface:** package com.algebra.lusql.catalog; public enum Type { INTEGER, BIGINT, TEXT, BOOLEAN; public Class<?> carrier(); public boolean accepts(Object value); } carrier(): INTEGER -> Long.class, BIGINT -> Long.class, TEXT -> String.class, BOOLEAN -> Boolean.class. accepts(value): value == null -> true (NULL je dopušten za svaki tip; nullability provjerava Column/kasniji slojevi); inače carrier().isInstance(value). Nema implicitne koercije: INTEGER.accepts(Integer.valueOf(1)) == false, INTEGER.accepts("1") == false. Nema drugih javnih metoda ni konstanti.
+- **depends on:** S-001
+- **acceptance:** TypeTest (JUnit 5): (1) carrier() za sva 4 tipa točno kao u sučelju; (2) za svaki Type.values() accepts(null) == true; (3) INTEGER.accepts(1L), BIGINT.accepts(5L), TEXT.accepts("x"), BOOLEAN.accepts(true) su true; (4) INTEGER.accepts(1) (Integer), INTEGER.accepts("1"), TEXT.accepts(1L), BOOLEAN.accepts("true"), BIGINT.accepts(1.0) su false; (5) Type.values().length == 4. SmokeTest, ReplTest, ScriptRunnerTest i dalje zeleni. — `./gradlew test --tests *TypeTest`
+- **out of scope:** Koercija i usporedba vrijednosti, trovrijednosna logika (Bool3, faza 4), parsiranje imena tipova i alias VARCHAR/fromName (faza 3), DOUBLE, Column/TableSchema/Catalog (S-102..S-105), promjene build.gradle.kts i cli paketa.
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+### [x] S-102 — CatalogException, Column i TableSchema s indexOf
+
+- **goal:** Nepromjenjivi zapisi Column i TableSchema opisuju oblik tablice; redoslijed stupaca određuje poziciju (slot), a neispravna shema se odbija pri konstrukciji jedinstvenom iznimkom cataloga.
+- **sub-agent · model:** storage-agent · `claude-sonnet-5-5` — Uobičajen catalog posao s validacijom i obrambenim kopiranjem (spec §07 S-102: Sonnet; CLAUDE.md: većina koraka).
+- **files:** `engine/src/main/java/com/algebra/lusql/catalog/CatalogException.java`, `engine/src/main/java/com/algebra/lusql/catalog/Column.java`, `engine/src/main/java/com/algebra/lusql/catalog/TableSchema.java`, `engine/src/test/java/com/algebra/lusql/catalog/TableSchemaTest.java`
+- **interface:** package com.algebra.lusql.catalog. (a) public final class CatalogException extends RuntimeException { public enum Kind { TABLE_EXISTS, NO_SUCH_TABLE, DUPLICATE_COLUMN, NO_SUCH_COLUMN, INVALID_SCHEMA } public CatalogException(Kind kind, String message); public Kind kind(); } getMessage() vraća message točno. Formati poruka koje koriste svi koraci faze 1: TABLE_EXISTS "table already exists: <t>", NO_SUCH_TABLE "no such table: <t>", DUPLICATE_COLUMN "duplicate column: <c>", NO_SUCH_COLUMN "no such column: <c>", INVALID_SCHEMA "invalid schema: <razlog>". (b) public record Column(String name, Type type, boolean nullable) - compact konstruktor: Objects.requireNonNull(name), Objects.requireNonNull(type); name.isBlank() -> IllegalArgumentException. Ime se ne mijenja (bez strip/lowercase). (c) public record TableSchema(String name, List<Column> columns) - compact konstruktor: requireNonNull(name), requireNonNull(columns); name.isBlank() -> CatalogException(INVALID_SCHEMA, "invalid schema: blank table name"); columns.isEmpty() -> CatalogException(INVALID_SCHEMA, "invalid schema: table <name> has no columns"); null element -> NullPointerException; dva stupca s istim imenom (equals, case-sensitive) -> CatalogException(DUPLICATE_COLUMN, "duplicate column: <c>"); columns = List.copyOf(columns). Metode: public int indexOf(String column) - pozicija 0..n-1 ili CatalogException(NO_SUCH_COLUMN, "no such column: <column>"); public boolean hasColumn(String column); public Column column(String column) - isto bacanje kao indexOf; public int arity() - columns.size(); public List<String> columnNames() - nepromjenjiva lista imena u redoslijedu stupaca. Usporedba imena isključivo preko equals().
+- **depends on:** S-101
+- **acceptance:** TableSchemaTest: (1) TableSchema("t", [a INTEGER, b TEXT]) -> arity()==2, indexOf("a")==0, indexOf("b")==1, columnNames()==["a","b"], column("b").type()==TEXT; (2) indexOf("x") baca CatalogException s kind()==NO_SUCH_COLUMN i porukom "no such column: x"; (3) dupli stupac "a" -> DUPLICATE_COLUMN, poruka "duplicate column: a"; (4) prazna lista stupaca i prazno/blank ime tablice -> INVALID_SCHEMA; (5) columns() je nepromjenjiv (add baca UnsupportedOperationException) i naknadna promjena izvorne liste ne mijenja shemu; (6) Column s blank imenom -> IllegalArgumentException, s null tipom -> NullPointerException; (7) imena su case-sensitive: hasColumn("A") == false za stupac "a"; (8) dvije sheme istog sadržaja su equals(). TypeTest i niži testovi i dalje zeleni. — `./gradlew test --tests *TableSchemaTest`
+- **out of scope:** Catalog klasa (S-103), drop (S-104), withColumn/ALTER (S-105), definicije indeksa (faza 6), ograničenja osim nullable (PRIMARY KEY, UNIQUE, DEFAULT), redovi i storage (faza 2), case-insensitive razrješavanje imena, promjene Type.java.
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+### [x] S-103 — Catalog: create/get/exists/tables, odbijanje duplikata
+
+- **goal:** Catalog preslikava ime tablice u TableSchema, odbija dupli CREATE bez ikakve promjene stanja i može se upitati za metadata u determinističkom redoslijedu.
+- **sub-agent · model:** storage-agent · `claude-sonnet-5-5` — Standardan catalog posao s atomskom validacijom prije mutacije (spec §07 S-103: Sonnet).
+- **files:** `engine/src/main/java/com/algebra/lusql/catalog/Catalog.java`, `engine/src/test/java/com/algebra/lusql/catalog/CatalogTest.java`
+- **interface:** package com.algebra.lusql.catalog; public final class Catalog { public Catalog(); public void create(TableSchema schema); public TableSchema get(String name); public boolean exists(String name); public List<TableSchema> tables(); public List<String> tableNames(); } Interno: private final Map<String, TableSchema> tables = new LinkedHashMap<>() (redoslijed stvaranja). create(schema): Objects.requireNonNull(schema); ako ime već postoji -> CatalogException(TABLE_EXISTS, "table already exists: <name>") i mapa se NE dira (provjera prije put); inače put. get(name): nepostojeće -> CatalogException(NO_SUCH_TABLE, "no such table: <name>"). exists(name): containsKey. tables()/tableNames(): List.copyOf u redoslijedu stvaranja. Imena tablica case-sensitive, uspoređena preko equals() (ključ mape). Nema System.out ispisa.
+- **depends on:** S-102
+- **acceptance:** CatalogTest: (1) create(t) pa get("t") vraća shemu jednaku (equals) predanoj, exists("t")==true; (2) get("nope") baca CatalogException kind NO_SUCH_TABLE, poruka "no such table: nope"; exists("nope")==false; (3) atomicnost: drugi create istog imena s DRUGAČIJIM stupcima baca TABLE_EXISTS s porukom "table already exists: t", a get("t") i dalje vraća izvornu shemu i tables().size() je nepromijenjen; (4) tri tablice -> tableNames() u redoslijedu stvaranja; tables() i tableNames() su nepromjenjivi (UnsupportedOperationException); (5) prazan Catalog -> tables() prazna; (6) create(null) -> NullPointerException i catalog ostaje prazan. TypeTest, TableSchemaTest i niži testovi zeleni. — `./gradlew test --tests *CatalogTest`
+- **out of scope:** drop (S-104), addColumn/ALTER (S-105), definicije indeksa (faza 6), perzistencija cataloga (faza 7), storage i redovi (faza 2), SQL/parser, thread-safety, promjene TableSchema/Column/Type.
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+### [x] S-104 — DROP TABLE uklanja shemu
+
+- **goal:** Catalog.drop uklanja shemu tablice; nepostojeća tablica daje grešku bez promjene stanja, a ime se nakon dropa može ponovno iskoristiti.
+- **sub-agent · model:** storage-agent · `claude-sonnet-5-5` — Mala promjena cataloga s provjerom atomičnosti (spec §07 S-104: Sonnet).
+- **files:** `engine/src/main/java/com/algebra/lusql/catalog/Catalog.java`, `engine/src/test/java/com/algebra/lusql/catalog/CatalogDropTest.java`
+- **interface:** Catalog dodaje: public void drop(String name). Ako tablica ne postoji -> CatalogException(NO_SUCH_TABLE, "no such table: <name>") i catalog nepromijenjen; inače ukloni unos iz mape. Redoslijed preostalih tablica (LinkedHashMap) ostaje očuvan. Postojeće metode iz S-103 se ne mijenjaju.
+- **depends on:** S-103
+- **acceptance:** CatalogDropTest: (1) create t, drop("t") -> get("t") baca NO_SUCH_TABLE, exists("t")==false, tableNames() ne sadrži "t"; (2) drop("nope") baca NO_SUCH_TABLE s porukom "no such table: nope", postojeće tablice netaknute; (3) drop t pa create t s drugačijim stupcima -> get("t") vraća novu shemu; (4) od tri tablice a,b,c drop b -> tableNames()==[a,c]; (5) drugi drop iste tablice baca NO_SUCH_TABLE. CatalogTest, TableSchemaTest, TypeTest i niži testovi zeleni. — `./gradlew test --tests *CatalogDropTest`
+- **out of scope:** DROP TABLE IF EXISTS (odluka parsera/executora u fazama 3-4), brisanje redova u storageu (faza 2/4), indeksi (faza 6), ALTER (S-105), mijenjanje CatalogTest.java.
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+### [x] S-105 — ALTER TABLE ADD COLUMN (samo dodavanje na kraj)
+
+- **goal:** Tablici se može dodati stupac isključivo na kraj: arity raste, pozicije postojećih stupaca ostaju iste, a neuspjeli ALTER ostavlja catalog nepromijenjen.
+- **sub-agent · model:** storage-agent · `claude-sonnet-5-5` — Catalog posao s tihom zamkom redoslijeda stupaca i atomičnosti, ali uske površine (spec §07 S-105: Sonnet).
+- **files:** `engine/src/main/java/com/algebra/lusql/catalog/TableSchema.java`, `engine/src/main/java/com/algebra/lusql/catalog/Catalog.java`, `engine/src/test/java/com/algebra/lusql/catalog/CatalogAlterTest.java`
+- **interface:** TableSchema dodaje: public TableSchema withColumn(Column column) - vraća NOVU TableSchema(name, postojeći stupci + column na KRAJU); this se ne mijenja; duplikat imena -> CatalogException(DUPLICATE_COLUMN, "duplicate column: <c>") (kroz postojeći compact konstruktor). Catalog dodaje: public TableSchema addColumn(String table, Column column) - Objects.requireNonNull(column); tablica ne postoji -> CatalogException(NO_SUCH_TABLE, "no such table: <table>"); column.nullable()==false -> CatalogException(INVALID_SCHEMA, "invalid schema: added column <c> must be nullable") jer postojeći redovi novi stupac čitaju kao NULL (odluka: pad NULL-om na čitanju, provodi storage u fazi 2); duplikat imena -> DUPLICATE_COLUMN. Sve validacije i izgradnja nove sheme PRIJE zamjene u mapi; tek na uspjeh tables.put(table, nova) (postojeći ključ u LinkedHashMap zadržava poredak) i vraća novu shemu. Nema insert-at-position ni preuređivanja.
+- **depends on:** S-104
+- **acceptance:** CatalogAlterTest: (1) t(a INTEGER, b TEXT) + addColumn("t", c BOOLEAN nullable) -> get("t").arity()==3, columnNames()==[a,b,c], indexOf("a")==0, indexOf("b")==1, indexOf("c")==2; (2) referenca na TableSchema dohvaćena prije ALTER-a i dalje ima arity 2 (nepromjenjivost); (3) addColumn s postojećim imenom -> DUPLICATE_COLUMN, get("t") equals izvornoj shemi; (4) addColumn na nepostojeću tablicu -> NO_SUCH_TABLE, tableNames() nepromijenjen; (5) non-nullable stupac -> INVALID_SCHEMA, shema nepromijenjena; (6) dva uzastopna ALTER-a (c pa d) -> [a,b,c,d]; (7) tableNames() redoslijed nepromijenjen nakon ALTER-a srednje tablice; (8) withColumn izravno: izvorna shema nepromijenjena, nova ima stupac na kraju. Svi testovi faze 0 i 1 (TypeTest, TableSchemaTest, CatalogTest, CatalogDropTest) zeleni. — `./gradlew test --tests *CatalogAlterTest`
+- **out of scope:** DROP COLUMN, RENAME, umetanje stupca na zadanu poziciju, DEFAULT vrijednosti, NOT NULL stupci uz ALTER, popunjavanje starih redova NULL-om u storageu (faza 2), invalidacija vezanih planova (faza 4), indeksi (faza 6), perzistencija (faza 7), mijenjanje postojećih testova.
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+### [x] S-106 — Test štiti točnu poruku za non-nullable ALTER ADD COLUMN
+
+- **goal:** Ljudska odluka o poruci 'invalid schema: added column <c> must be nullable' zaštićena je testom: ALTER s NOT NULL stupcem baca INVALID_SCHEMA s točno tom porukom, a catalog ostaje nepromijenjen. Samo pojačanje testova, bez promjene produkcijskog koda.
+- **sub-agent · model:** test-agent · `claude-haiku-5-5` — Mehanički posao: jedna nova testna datoteka s assertEquals na getMessage(); ponašanje je već implementirano i specificirano u S-105, nema dizajnerskih odluka.
+- **files:** `engine/src/test/java/com/algebra/lusql/catalog/CatalogAlterMessageTest.java`
+- **interface:** Nova testna klasa (bez produkcijskog sučelja): package com.algebra.lusql.catalog; class CatalogAlterMessageTest (JUnit 5, package-private). Koristi postojeće sučelje iz S-101..S-105 bez izmjena: new Catalog(); Catalog.create(TableSchema); Catalog.addColumn(String table, Column column); Catalog.get(String); Catalog.tableNames(); new TableSchema(String, List<Column>); new Column(String name, Type type, boolean nullable); CatalogException.kind() -> CatalogException.Kind.INVALID_SCHEMA; CatalogException.getMessage(). Očekivana poruka je točno "invalid schema: added column " + <ime stupca> + " must be nullable" (odluka iz LOG.md, implementirana u Catalog.addColumn).
+- **depends on:** S-105
+- **acceptance:** CatalogAlterMessageTest: (1) t(a INTEGER NOT NULL, b TEXT nullable) + addColumn("t", Column("c", INTEGER, false)) -> CatalogException s kind()==INVALID_SCHEMA i getMessage() assertEquals točno "invalid schema: added column c must be nullable"; nakon toga get("t") equals izvornoj shemi i tableNames()==[t]; (2) isto s drugim imenom stupca ("zz", tip TEXT, nullable=false) -> kind()==INVALID_SCHEMA i getMessage() assertEquals točno "invalid schema: added column zz must be nullable" (dokazuje da poruka nosi ime dodanog stupca, a ne fiksni tekst), shema nepromijenjena. Usporedba poruke isključivo assertEquals (ne contains/startsWith/regex). Postojeći CatalogAlterTest ostaje netaknut i zelen, kao i TypeTest, TableSchemaTest, CatalogTest i CatalogDropTest. — `./gradlew test --tests *CatalogAlter*`
+- **out of scope:** Bilo kakva izmjena produkcijskog koda (Catalog.java, TableSchema.java, Column.java, Type.java, CatalogException.java); bilo kakva izmjena, brisanje ili slabljenje postojećih testova, uključujući CatalogAlterTest.java (test nonNullableRejected ostaje kakav jest); provjere poruka za DUPLICATE_COLUMN i NO_SUCH_TABLE; redoslijed provjera (non-nullable naspram duplikata); nova ponašanja (DEFAULT, NOT NULL uz ALTER, DROP/RENAME COLUMN); storage (faza 2).
+- **fix budget:** 3 pokušaja / 15 min, zatim stop & report
+
+
 ## Povijest plana
 
 | Verzija | Promjena | Odobrio | Model | Run | Vrijeme |
 |---|---|---|---|---|---|
 | 1 | Prvi plan: faze 0–8 i koraci S-001..S-004 za fazu 0. | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-14T14:58:32+00:00 |
+| 2 | Dodani koraci faze 1 (S-101..S-105): Type, Column/TableSchema, Catalog create/get, drop, ALTER ADD COLUMN. | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-14T15:20:30+00:00 |
+| 3 | Dodan korak S-106 (faza 1): nova testna datoteka štiti točnu poruku za non-nullable ALTER ADD COLUMN, kao popravak nalaza recenzije. | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-14T15:32:33+00:00 |

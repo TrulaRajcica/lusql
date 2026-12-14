@@ -29,8 +29,8 @@ i za orkestrator i za sub-agente.
 1. Strogo faza po fazu (spec §07). Faza ne počinje dok prethodna nije zelena.
 2. Korak je GOTOV samo kad: compile prolazi + acceptance test prolazi + svi niži testovi prolaze + rezultat odgovara cilju.
 3. Pokvaren korak: najviše onoliko pokušaja koliko piše u fix budžetu, zatim STANI i prijavi.
-4. LOG.md je append-only i piše se odmah nakon svakog koraka, ISKLJUČIVO MCP alatom `log_append`
-   (stanje koraka alatima `step_start`/`step_finish`). LOG.md i `state/` se nikad ne uređuju izravno.
+4. LOG.md je append-only i piše se odmah nakon svakog koraka, ISKLJUČIVO alatima MCP servera (`log_note`,
+   `step_start`/`step_finish`/`step_block`, `plan_save`, `phase_complete`). LOG.md i `state/` se nikad ne uređuju izravno.
 5. Promjena plana ili sučelja, diranje testova, završetak faze i sve destruktivno traži ljudsko odobrenje.
 6. Svaki poziv alata i sub-agenta ide u trace (`runs/<sesija>.jsonl`) — to rade hookovi automatski.
 7. Glavna sesija ne piše kod enginea: svaki korak delegira odgovarajućem sub-agentu, a zatim
