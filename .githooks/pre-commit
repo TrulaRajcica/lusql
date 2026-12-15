@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Okidač prije svakog commita: brze CI provjere (sigurnosna konfiguracija, tajne, LOG hash, plan, stanje,
+# trace, zamrznuti benchmark, pragovi evala, pytest harnessa). Gradle build je u punom CI-ju.
+# Uključuje se jednom: scripts/install-hooks.sh
+set -euo pipefail
+exec "$(git rev-parse --show-toplevel)/scripts/ci.sh" --fast

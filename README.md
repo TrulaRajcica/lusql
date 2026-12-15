@@ -20,8 +20,10 @@ Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/).
 | `.claude/skills/` | postupci orkestratora: `/lusql-plan`, `/lusql-step`, `/lusql-phase`, `/lusql-status` |
 | `.claude/settings.json` | dozvole (koji alati traže potvrdu čovjeka) i hookovi |
 | `.mcp.json` | MCP server `lusql-harness` (gate, tijek koraka, LOG, plan) |
-| `harness/` | Python alati: `mcp_server.py`, `workflow.py`, `hooks.py`, `policy.py`, `state.py`, `logbook.py`, `trace.py` |
-| `engine/` | Java engine — prazan dok ga harness ne krene graditi |
+| `harness/` | Python alati: `mcp_server.py`, `workflow.py`, `hooks.py`, `policy.py`, `state.py`, `logbook.py`, `trace.py`, `evals.py`, `ci.py` |
+| `evals/` | zamrznuti skupovi evaluacija, rezultati i analize |
+| `scripts/`, `.githooks/`, `.github/` | CI: skripta, pre-commit okidač, GitHub workflow |
+| `engine/` | Java engine — grade ga sub-agenti harnessa, faza po faza |
 | `state/` | `state.json`, `plan.json`, checkpointi i hash LOG-a |
 | `runs/` | JSONL traceovi po sesiji (svaki alat, odluka policyja, sub-agent s tokenima i cijenom) |
 | `PLAN.md`, `LOG.md` | generira ih harness, ne pišu se ručno |
@@ -47,6 +49,34 @@ Pravila koja se provode kodom: sub-agenti pišu samo pod `engine/` i nemaju ljus
 orkestrator ne piše `engine/`; LOG.md/PLAN.md/`state/` mijenjaju samo MCP alati; nitko ne čita `.env`;
 korak je gotov tek kad harness sam pokrene gate i on je zelen; fix budžet (pokušaji i minute) i
 eskalacija modela nakon 2 neuspjeha.
+
+## CI i automatizacija
+
+Jedan ulaz, tri okidača: `scripts/ci.sh` → `python -m harness.ci`.
+
+| Okidač | Gdje | Što pokreće |
+|---|---|---|
+| prije svakog commita | `.githooks/pre-commit` (uključi jednom: `scripts/install-hooks.sh`) | `scripts/ci.sh --fast` |
+| push, pull request, ručno | `.github/workflows/ci.yml` | `scripts/ci.sh` (sve) |
+| noćno 03:00 UTC | isti workflow, `schedule` | `scripts/ci.sh` (sve) — hvata pomak okoline i bez commita |
+
+Provjere su offline, bez troška API-ja i idempotentne: ne mijenjaju praćene datoteke, a virtualno okruženje
+stvaraju samo ako ne postoji. Tablica ispod je redoslijed izvršavanja.
+
+| Provjera | Pada kad |
+|---|---|
+| `policy` | nestane zabrana (`.env`, `git push`, `rm -rf`, WebFetch), odobrenje čovjeka (plan, retry, kraj faze) ili hook |
+| `secrets` | `.env` ili nešto nalik API ključu uđe u Git |
+| `log` | LOG.md ne odgovara hashu koji je zapisao harness (ručna izmjena) |
+| `plan`, `state` | plan ne prolazi validaciju, povijest verzija ima rupu, stanje spominje korak izvan plana |
+| `traces` | trace nije ispravan JSONL (dopušten je samo nedovršen zadnji red sesije koja upravo radi) |
+| `suites` | zamrznuti skup evaluacija je mijenjan nakon zamrzavanja |
+| `evals` | zadnji pravi rezultat padne ispod praga iz `suite.json` ili je izmjeren na drugom skupu/necommitanom harnessu |
+| `harness-tests` | pytest harnessa |
+| `engine` | `./gradlew cleanTest build` pada ili nije izvršen ni jedan test (`--fast` ga preskače) |
+
+Evaluacije s pravim modelom pokreću se lokalno (`evals/README.md`) jer traže prijavljeni `claude` CLI;
+CI ne zove model, ali svaki put provjerava da njihovi rezultati i dalje prolaze pragove.
 
 ## Zamjenski put (bez Claude Code sesije)
 
