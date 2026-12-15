@@ -81,6 +81,8 @@ validiran mutantima) je zamrznut i čeka pokretanje. Rezultat ide u odluku 004.
 | Nova sesija nastavlja iz stanja, ne iz razgovora | svaka faza 0–6 radila je u **svojoj** Claude Code sesiji (7 trace datoteka u `runs/`, svaka završava s `phase_complete`); sljedeća sesija znala je gdje je stala samo iz stanja na disku (`harness_status`, `plan_step`, `PLAN.md`) |
 | Nastavak nakon prekida | `/lusql-phase` korak 1 (korak `in_progress` → nastavi njega, `log_note` "Nastavak nakon prekida"); eval v1 **D1**: prekid pa nastavak, LOG netaknut, jedan PASS |
 | LOG je trajni dnevnik | `LOG.md` + `state/log.sha256`; `Logbook.verify` prije svakog upisa |
+| Odluke o memoriji i provenanceu | [odluka 005](odluke/005-memorija-provenance-oporavak.md): što je memorija (disk), što namjerno nije (razgovor, auto-memorija, memorija sub-agenta), lanac LOG → checkpoint → trace → plan → Git na primjeru S-605 |
+| Oporavak | `python -m harness.recover` (dijagnoza; `--apply` uz potvrdu, kopija pokvarenih datoteka, upis OPORAVAK u LOG); `test_recover.py` (11 testova); proba na 4 klona sa stvarnim stanjem v104: pokvaren/ručno mijenjan `state.json`, uljepšan LOG + PLAN.md, pad usred spremanja — sve vraćeno, odluka 005 |
 
 **Otvoreno:** D1 u v1 je prošao, ali naprazno: prekid je okinuo nakon što je korak već bio gotov
 (`evals/results/v1-20261215-133909/ANALIZA.md`). **D2** u v2 prekida na prvi alat sub-agenta i kriterijem
@@ -143,7 +145,7 @@ radi lokalno i ostavlja trag.
 | Trace svakog poziva | `runs/<sesija>.jsonl`: svaki alat, odluka policyja s razlogom, sub-agent s modelom, tokenima i cijenom |
 | Sažetak troška, trajanja i neuspjeha | [`izvodenje.md`](izvodenje.md), generiran iz tracea, LOG-a i stanja (`python -m harness.report`): po fazi, modelu i ulozi; latencija koraka, gatea, planera i ljudskog odobrenja; odbijanja i odstupanja |
 | Promptovi i zašto su takvi | [`prompti.md`](prompti.md): 8 načela, 4 prompta, stvarni brief S-502 iz tracea, povijest izmjena |
-| Odluke | [`odluke/001`](odluke/001-arhitektura-harnessa.md)–[`004`](odluke/004-odabir-modela.md) |
+| Odluke | [`odluke/001`](odluke/001-arhitektura-harnessa.md)–[`005`](odluke/005-memorija-provenance-oporavak.md) |
 | Odstupanja zapisana, ne skrivena | LOG: Gradle 9.9.3 umjesto 8.14.3, sučelje storagea drugačije od skice u spec §03, izmjene postojećih testova (S-408, S-603) odobrene unaprijed |
 
 ---

@@ -10,7 +10,7 @@ Dva dijela:
    `harness/` (MCP server, hookovi, policy, stanje, LOG, trace) provode pravila u kodu.
 
 Specifikacija: [`docs/spec/lusql.html`](docs/spec/lusql.html) (stroža verzija, po njoj radimo).
-Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/) — uključujući [odabir modela](docs/odluke/004-odabir-modela.md).
+Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/) — uključujući [odabir modela](docs/odluke/004-odabir-modela.md) i [memoriju, provenance i oporavak](docs/odluke/005-memorija-provenance-oporavak.md).
 Promptovi harnessa i zašto su takvi: [`docs/prompti.md`](docs/prompti.md).
 Paket dokaza za ocjenjivanje (dio B, po dimenzijama): [`docs/dokazi.md`](docs/dokazi.md).
 Model prijetnji (prijetnja → kontrola → test, i poznate rupe): [`docs/prijetnje.md`](docs/prijetnje.md).
@@ -25,7 +25,7 @@ Refleksija (što je radilo, što nije, što bih promijenio): [`docs/refleksija.m
 | `.claude/skills/` | postupci orkestratora: `/lusql-plan`, `/lusql-step`, `/lusql-phase`, `/lusql-status` |
 | `.claude/settings.json` | dozvole (koji alati traže potvrdu čovjeka) i hookovi |
 | `.mcp.json` | MCP server `lusql-harness` (gate, tijek koraka, LOG, plan) |
-| `harness/` | Python alati: `mcp_server.py`, `workflow.py`, `hooks.py`, `policy.py`, `state.py`, `logbook.py`, `trace.py`, `evals.py`, `ci.py`, `report.py` |
+| `harness/` | Python alati: `mcp_server.py`, `workflow.py`, `hooks.py`, `policy.py`, `state.py`, `logbook.py`, `trace.py`, `evals.py`, `ci.py`, `report.py`, `recover.py` |
 | `evals/` | zamrznuti skupovi evaluacija, rezultati i analize |
 | `scripts/`, `.githooks/`, `.github/` | CI: skripta, pre-commit okidač, GitHub workflow |
 | `engine/` | Java engine — grade ga sub-agenti harnessa, faza po faza |
