@@ -145,7 +145,7 @@ Ishod je `step_finish` → harness pokreće gate → `{"status":"done","passed":
   Testovi su time specifikacija.
 - **Out of scope imenuje susjedne korake.** Model zna da izvršavanje joinova *postoji* i *nije
   njegovo*, pa ga ne radi "usput".
-- Takav brief je razlog zašto nijedan od 34 koraka u fazama 1–5 nije trebao drugi pokušaj
+- Takav brief je razlog zašto nijedan od 34 koraka u fazama 0–5 nije trebao drugi pokušaj
   ([odluka 004](odluke/004-odabir-modela.md)). Cijena toga je skup planer, vidi dolje.
 
 ## 4. Planer

@@ -2,7 +2,7 @@
 
 - **Datum:** 2026-12-15
 - **Status:** prihvaćeno; politika vrijedi od faze 0, ovdje je zapisana i potkrijepljena mjerenjima
-  (faze 1–5 i eval v1)
+  (faze 0–5 i eval v1)
 - **Povezano:** CLAUDE.md (tablica modela), `harness/harness/models.py`, eval v1
   (`evals/results/v1-20261215-133909/`)
 
@@ -68,7 +68,7 @@ uspoređuje te modele s politikom po pokušaju.
 
 ## Dokazi
 
-### Gradnja, faze 1–5: 34 koraka, svi zeleni iz prvog pokušaja
+### Gradnja, faze 0–5: 34 koraka, svi zeleni iz prvog pokušaja
 
 Izvor su `subagent.stop` događaji u `runs/*.jsonl`. Trošak je API-ekvivalent prema cijenama iz
 `models.py`; pretplata se ne naplaćuje po pozivu.

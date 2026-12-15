@@ -68,7 +68,7 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Politika i obrazloženje | [odluka 004](odluke/004-odabir-modela.md); tablica u `CLAUDE.md`; `harness/harness/models.py` |
 | Model i razlog po koraku | `state/plan.json`: `model` + `model_rationale` za svaki od 44 koraka |
 | Stvarni model se mjeri, ne pretpostavlja | hook `SubagentStop` čita model iz transkripta (trace `subagent.stop`); eval kriterij `attempt_models_ok` |
-| Trošak po modelu | odluka 004: faze 1–5 Haiku $0.010 / Sonnet $0.140 / Opus $0.518 po koraku; eval v1 po istom zadatku ≈ 1 : 9 : 20 (sub-agent) |
+| Trošak po modelu | odluka 004: faze 0–5 Haiku $0.010 / Sonnet $0.140 / Opus $0.518 po koraku; eval v1 po istom zadatku ≈ 1 : 9 : 20 (sub-agent) |
 
 **Otvoreno:** eval v1 ne razlikuje modele po kvaliteti (sva tri su 6/6). Skup **v2** (E1–E3, tihe zamke,
 validiran mutantima) je zamrznut i čeka pokretanje. Rezultat ide u odluku 004.
@@ -141,6 +141,7 @@ radi lokalno i ostavlja trag.
 |---|---|
 | Dnevnik koraka | `LOG.md`: za svaki korak ishod, agent/model, datoteke, test, pokušaji, cijena; uz to ODLUKA/ODSTUPANJE/INFO |
 | Trace svakog poziva | `runs/<sesija>.jsonl`: svaki alat, odluka policyja s razlogom, sub-agent s modelom, tokenima i cijenom |
+| Sažetak troška, trajanja i neuspjeha | [`izvodenje.md`](izvodenje.md), generiran iz tracea, LOG-a i stanja (`python -m harness.report`): po fazi, modelu i ulozi; latencija koraka, gatea, planera i ljudskog odobrenja; odbijanja i odstupanja |
 | Promptovi i zašto su takvi | [`prompti.md`](prompti.md): 8 načela, 4 prompta, stvarni brief S-502 iz tracea, povijest izmjena |
 | Odluke | [`odluke/001`](odluke/001-arhitektura-harnessa.md)–[`004`](odluke/004-odabir-modela.md) |
 | Odstupanja zapisana, ne skrivena | LOG: Gradle 9.9.3 umjesto 8.14.3, sučelje storagea drugačije od skice u spec §03, izmjene postojećih testova (S-408, S-603) odobrene unaprijed |
@@ -151,6 +152,10 @@ radi lokalno i ostavlja trag.
 
 ```bash
 scripts/ci.sh --fast
+```
+
+```bash
+harness/.venv/bin/python -m harness.report --out docs/izvodenje.md
 ```
 
 ```bash
