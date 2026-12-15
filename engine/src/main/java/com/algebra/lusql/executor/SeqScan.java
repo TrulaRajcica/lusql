@@ -34,4 +34,9 @@ public final class SeqScan implements Operator {
     public void close() {
         it = null;
     }
+
+    @Override
+    public String label() {
+        return "SeqScan(" + table + ")";
+    }
 }

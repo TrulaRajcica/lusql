@@ -20,6 +20,10 @@ je izvan podskupa i parser to odbija greškom `ParseException`.
 - **Nerezervirane riječi.** Imena tipova INTEGER, BIGINT, TEXT, VARCHAR i BOOLEAN nisu rezervirana, kao ni
   riječi ORDER i COUNT. Mogu biti imena tablica i stupaca. Tip se u parseru prepoznaje po tekstu identifikatora
   na mjestu tipa.
+- **Kontekstne riječi.** INDEX, USING, HASH, BTREE i BETWEEN također su nerezervirane (kontekstne) riječi:
+  lexer ih daje kao IDENTIFIER, a parser ih prepoznaje (bez obzira na veličinu slova) samo na točno određenom
+  mjestu: INDEX odmah iza CREATE, USING i HASH/BTREE na kraju `CREATE INDEX`, BETWEEN iza lijevog operanda
+  usporedbe. Drugdje su obična imena, pa `CREATE TABLE index (between INTEGER)` parsira.
 - **Logički literali.** TRUE i FALSE (bez obzira na veličinu slova) su BOOLEAN literali.
 - **Cijeli brojevi.** Oblik je `[0-9]+`, ili `-` odmah iza kojeg slijedi znamenka. Predznak je dio literala, jer
   podskup nema aritmetiku. Vrijednost mora biti u rasponu `long`, od -9223372036854775808 do 9223372036854775807.
@@ -38,14 +42,15 @@ je izvan podskupa i parser to odbija greškom `ParseException`.
 
 ## Naredbe
 
-Podržano je sedam naredbi. Gramatika je zapisana u EBNF notaciji: `[ ... ]` je opcionalno, `{ ... }` ponavljanje
+Podržano je osam naredbi. Gramatika je zapisana u EBNF notaciji: `[ ... ]` je opcionalno, `{ ... }` ponavljanje
 nula ili više puta, a `|` izbor. Velika slova su ključne riječi, a `IDENTIFIER`, `INTEGER_LITERAL`,
 `STRING_LITERAL` i `BOOLEAN_LITERAL` su tokeni iz lexera.
 
 ```ebnf
-naredba      := createTable | dropTable | alterTable | select | insert | update | delete
+naredba      := createTable | dropTable | alterTable | createIndex | select | insert | update | delete
 
 createTable  := CREATE TABLE ident '(' columnDef { ',' columnDef } ')'
+createIndex  := CREATE INDEX ident ON ident '(' ident ')' USING ( HASH | BTREE )
 columnDef    := ident typeName [ NOT NULL ]
 dropTable    := DROP TABLE [ IF EXISTS ] ident
 alterTable   := ALTER TABLE ident ADD COLUMN columnDef
@@ -71,7 +76,13 @@ typeName     := IDENTIFIER          (vidi odjeljak Tipovi)
   naredba smije biti bez `;`. Prazne naredbe (`;;`, samo komentari) se preskaču. Separator unutar stringa
   (`'a;b'`) ne razdvaja naredbe, jer se niz dijeli nad tokenima, a ne nad tekstom.
 - **Dispatch.** Naredba počinje ključnom riječi CREATE, DROP, ALTER, SELECT, INSERT, UPDATE ili DELETE. Bilo
-  što drugo je greška `expected statement but found <x>`.
+  što drugo je greška `expected statement but found <x>`. Iza CREATE slijedi ključna riječ TABLE ili kontekstna
+  riječ INDEX; inače je greška `expected TABLE but found <x>`.
+- **CREATE INDEX** imenuje indeks, tablicu i točno jedan stupac. `USING HASH` ili `USING BTREE` je obavezan,
+  jer se struktura indeksa uvijek bira izrijekom (`HASH` je `IndexKind.HASH`, `BTREE` je `IndexKind.BTREE`).
+  Bez `USING` greška je `expected USING but found <x>`, nepoznata vrsta daje `expected HASH or BTREE but found <x>`,
+  a više stupaca `expected ) but found ,`. Ime indeksa, tablice i stupca su obični identifikatori, pa i
+  kontekstne riječi smiju biti imena (`CREATE INDEX index ON t(using) USING HASH`).
 - **SELECT** čita glavnu tablicu i niz `[INNER] JOIN ... ON` klauzula. Alias tablice piše se bez `AS`, a samo
   token IDENTIFIER može biti alias (ključne riječi nikad). Stupci se mogu kvalificirati s `t.c`, u projekciji
   i u izrazima (`WHERE` i `ON`). Što je dopušteno i je li ime dvosmisleno odlučuje analyzer.
@@ -88,7 +99,7 @@ orExpr    := andExpr { OR andExpr }
 andExpr   := notExpr { AND notExpr }
 notExpr   := NOT notExpr | isExpr
 isExpr    := cmpExpr [ IS [ NOT ] NULL ]
-cmpExpr   := primary [ cmpOp primary ]
+cmpExpr   := primary [ cmpOp primary | BETWEEN primary AND primary ]
 cmpOp     := '=' | '<>' | '<' | '<=' | '>' | '>='
 primary   := INTEGER_LITERAL | STRING_LITERAL | BOOLEAN_LITERAL | NULL
            | IDENTIFIER [ '.' IDENTIFIER ] | '(' expr ')'
@@ -102,7 +113,7 @@ Tablica precedencije, od najslabijeg prema najjačem vezanju:
 | 2 | `AND` | binarni | lijevo |
 | 3 | `NOT` | prefiksni | - |
 | 4 | `IS [NOT] NULL` | postfiksni, najviše jednom | - |
-| 5 | `=`, `<>`, `<`, `<=`, `>`, `>=` | binarni | neasocijativno |
+| 5 | `=`, `<>`, `<`, `<=`, `>`, `>=`, `BETWEEN ... AND ...` | binarni (BETWEEN ternarni) | neasocijativno |
 | 6 (najjače) | literal, identifikator, zagrade | - | - |
 
 Posljedice:
@@ -113,6 +124,11 @@ Posljedice:
 - `a IS NULL` i `a IS NOT NULL` su postfiksni oblici. `a = b IS NULL` je `(a = b) IS NULL`.
 - Usporedbe su neasocijativne: `a = b = c` je greška `expected end of input but found =`.
 - Usporedba ne smije slijediti `IS [NOT] NULL`, a `IS` se ne smije ponoviti: `a IS NULL IS NULL` je greška.
+- `x BETWEEN a AND b` je točno `(x >= a) AND (x <= b)`: uključivo s obje strane i trovrijednosno isto kao
+  u SQL-u. Parser ga odmah prevodi u taj oblik, pa novog AST čvora nema. Granice `a` i `b` su primarni izrazi.
+  `AND` unutar BETWEEN pripada BETWEEN-u: `a BETWEEN 1 AND 2 AND b` je `((a >= 1) AND (a <= 2)) AND b`.
+  BETWEEN je na razini usporedbe i neasocijativan: `a = 1 BETWEEN 0 AND 2` i `a BETWEEN 1 AND 2 = TRUE` su
+  greške, a `a BETWEEN 1 AND 2 IS NULL` je `((a >= 1) AND (a <= 2)) IS NULL`.
 - Literal `NULL` je dopušten na mjestu primarnog izraza, pa `a = NULL` parsira. Značenje NULL-a
   (trovrijednosna logika) se računa u fazi 4, a parser ga ne mijenja.
 
@@ -173,6 +189,8 @@ Parserske greške (`<x>` je `end of input` na kraju ulaza, `'tekst'` za string, 
 - `expected = but found <x>`
 - `expected expression but found <x>`
 - `expected NULL but found <x>`
+- `expected USING but found <x>`
+- `expected HASH or BTREE but found <x>`
 - `expression nested too deeply (max 200)`
 
 ## Primjeri
@@ -180,10 +198,12 @@ Parserske greške (`<x>` je `end of input` na kraju ulaza, `'tekst'` za string, 
 Svaka naredba u primjeru završava s `;`. Blok je koristan za `Parser.parseAll`.
 
 ```sql
--- Sve sedam naredbi podskupa, redom DDL pa DML
+-- Svih osam naredbi podskupa, redom DDL pa DML
 CREATE TABLE users (id INTEGER NOT NULL, name VARCHAR, age BIGINT, active BOOLEAN);
 DROP TABLE IF EXISTS staro;
 ALTER TABLE users ADD COLUMN city_id INTEGER;
+CREATE INDEX idx_users_id ON users(id) USING HASH;
+create index idx_users_age on users (age) using btree;
 INSERT INTO users (id, name) VALUES (1, 'Ada'), (2, 'O''Brien');
 INSERT INTO users VALUES (3, 'Cy', 40, TRUE);
 select * from users;
@@ -191,6 +211,7 @@ SELECT name, age FROM users WHERE age >= 30 AND NOT active IS NULL;
 UPDATE users SET age = 31, active = FALSE WHERE id = 1 OR name = 'Ada';
 DELETE FROM users WHERE age IS NOT NULL AND age < 18;
 SELECT u.name, c.name FROM users u JOIN cities c ON u.city_id = c.id INNER JOIN orders o ON o.user_id = u.id WHERE u.age > 20;
+SELECT name FROM users WHERE age BETWEEN 20 AND 40 AND active = TRUE;
 ```
 
 ## Izvan opsega
@@ -198,9 +219,9 @@ SELECT u.name, c.name FROM users u JOIN cities c ON u.city_id = c.id INNER JOIN 
 Sljedeće nije u podskupu. Parser to odbija s greškom `ParseException`:
 
 - `LEFT`/`RIGHT`/`FULL OUTER JOIN`, `CROSS JOIN`, `USING`, `AS` za alias, `t.*` i `FROM` lista sa zarezom.
-- `CREATE INDEX` i naredba `.plan`: faza 6.
+- `DROP INDEX`, višestupčani i `UNIQUE` indeksi, `CREATE INDEX` bez `USING`.
 - `ORDER BY`, `GROUP BY`, agregati (`COUNT`, `SUM`, ...), `DISTINCT`, `LIMIT`, podupiti.
-- Aritmetika (`+`, `-` između izraza, `*` kao množenje), `!=`, `BETWEEN`, `IN`, `LIKE`.
+- Aritmetika (`+`, `-` između izraza, `*` kao množenje), `!=`, `NOT BETWEEN`, `IN`, `LIKE`.
 - Navodnički identifikatori (`"ime"`), decimalni brojevi i tip `DOUBLE`.
 - `VARCHAR(n)`, `PRIMARY KEY`, `UNIQUE`, `DEFAULT`, `DROP COLUMN`, `RENAME COLUMN`.
 - Izrazi (osim literala) u `VALUES` i `SET`, te `INSERT ... SELECT`.
@@ -217,7 +238,7 @@ SELECT DISTINCT a FROM t;
 SELECT a FROM t LIMIT 10;
 SELECT a FROM t WHERE a != 1;
 SELECT a FROM t WHERE a + 1 = 2;
-SELECT a FROM t WHERE a BETWEEN 1 AND 2;
+SELECT a FROM t WHERE a NOT BETWEEN 1 AND 2;
 SELECT a FROM t WHERE a IN (1, 2);
 SELECT a FROM t WHERE a LIKE 'x%';
 SELECT * FROM (SELECT * FROM t);
@@ -225,6 +246,8 @@ SELECT * FROM a LEFT JOIN b ON a.x = b.y;
 SELECT "name" FROM users;
 SELECT * FROM t WHERE a = 1.5;
 CREATE INDEX idx ON t (a);
+CREATE INDEX idx ON t (a, b) USING HASH;
+CREATE INDEX idx ON t (a) USING GIN;
 CREATE TABLE t (a DOUBLE);
 CREATE TABLE t (a VARCHAR(10));
 CREATE TABLE t (a INTEGER PRIMARY KEY);

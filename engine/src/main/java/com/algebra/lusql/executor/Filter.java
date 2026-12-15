@@ -40,4 +40,14 @@ public final class Filter implements Operator {
         open = false;
         child.close();
     }
+
+    @Override
+    public String label() {
+        return "Filter";
+    }
+
+    @Override
+    public java.util.List<Operator> children() {
+        return java.util.List.of(child);
+    }
 }

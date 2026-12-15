@@ -3,12 +3,14 @@ package com.algebra.lusql.analyzer;
 import com.algebra.lusql.catalog.Catalog;
 import com.algebra.lusql.catalog.CatalogException;
 import com.algebra.lusql.catalog.Column;
+import com.algebra.lusql.catalog.IndexDef;
 import com.algebra.lusql.catalog.TableSchema;
 import com.algebra.lusql.catalog.Values;
 import com.algebra.lusql.parser.AlterTableAddColumnStmt;
 import com.algebra.lusql.parser.Assignment;
 import com.algebra.lusql.parser.ColumnDef;
 import com.algebra.lusql.parser.ColumnRef;
+import com.algebra.lusql.parser.CreateIndexStmt;
 import com.algebra.lusql.parser.CreateTableStmt;
 import com.algebra.lusql.parser.DeleteStmt;
 import com.algebra.lusql.parser.DropTableStmt;
@@ -47,7 +49,20 @@ public final class Analyzer {
             case UpdateStmt s -> analyzeUpdate(s);
             case DeleteStmt s -> analyzeDelete(s);
             case SelectStmt s -> analyzeSelect(s);
+            case CreateIndexStmt s -> analyzeCreateIndex(s);
         };
+    }
+
+    /** Redom: tablica, stupac, jedinstveno ime indeksa. Catalog se samo čita. */
+    private BoundStatement analyzeCreateIndex(CreateIndexStmt s) {
+        TableSchema schema = table(s.table());
+        if (!schema.hasColumn(s.column())) {
+            throw new AnalysisException("no such column: " + s.column());
+        }
+        if (catalog.indexExists(s.name())) {
+            throw new AnalysisException("index already exists: " + s.name());
+        }
+        return new BoundCreateIndex(new IndexDef(s.name(), s.table(), s.column(), s.kind()));
     }
 
     private TableSchema table(String name) {

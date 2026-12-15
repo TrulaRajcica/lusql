@@ -9,6 +9,7 @@ import static com.algebra.lusql.parser.BinaryOp.EQ;
 import static com.algebra.lusql.parser.BinaryOp.OR;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.algebra.lusql.catalog.IndexKind;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -114,6 +115,7 @@ class AstTest {
             case UpdateStmt u -> "update";
             case DeleteStmt d -> "delete";
             case SelectStmt q -> "select";
+            case CreateIndexStmt c -> "createIndex";
         };
     }
 
@@ -128,8 +130,9 @@ class AstTest {
                 kind(new UpdateStmt("t", List.of(new Assignment("a", Literal.NULL)), null)));
         assertEquals("delete", kind(new DeleteStmt("t", null)));
         assertEquals("select", kind(new SelectStmt(true, List.of(), "t", null)));
+        assertEquals("createIndex", kind(new CreateIndexStmt("i", "t", "a", IndexKind.HASH)));
         assertTrue(Statement.class.isSealed());
-        assertEquals(7, Statement.class.getPermittedSubclasses().length);
+        assertEquals(8, Statement.class.getPermittedSubclasses().length);
         assertEquals(5, Expr.class.getPermittedSubclasses().length);
     }
 

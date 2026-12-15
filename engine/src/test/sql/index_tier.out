@@ -1,0 +1,149 @@
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+OK
+OK
+id   | name | age | city_id
+-----+------+-----+--------
+1000 | Zoe  | 30  | NULL
+(1 row)
+Project
+└─ IndexScan(users, idx_users_id, id = 1000)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+3    | Cy   | 40  | 20
+1000 | Zoe  | 30  | NULL
+(3 rows)
+Project
+└─ IndexScan(users, idx_users_age, age >= 30)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+1000 | Zoe  | 30  | NULL
+(2 rows)
+Project
+└─ IndexScan(users, idx_users_age, age = 30)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+3    | Cy   | 40  | 20
+1000 | Zoe  | 30  | NULL
+(3 rows)
+Project
+└─ IndexScan(users, idx_users_age, age >= 20 AND age <= 40)
+id | name | age | city_id
+---+------+-----+--------
+3  | Cy   | 40  | 20
+(1 row)
+Project
+└─ IndexScan(users, idx_users_age, age > 30)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+1000 | Zoe  | 30  | NULL
+(2 rows)
+Project
+└─ IndexScan(users, idx_users_age, age < 40)
+id   | name | age | city_id
+-----+------+-----+--------
+3    | Cy   | 40  | 20
+1000 | Zoe  | 30  | NULL
+(2 rows)
+Project
+└─ Filter
+   └─ SeqScan(users)
+id | name | age | city_id
+---+------+-----+--------
+1  | Ada  | 30  | 10
+(1 row)
+Project
+└─ Filter
+   └─ SeqScan(users)
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+Project
+└─ Filter
+   └─ SeqScan(users)
+id | name | age  | city_id
+---+------+------+--------
+2  | Ben  | NULL | 10
+(1 row)
+1 row inserted
+id | name | age | city_id
+---+------+-----+--------
+4  | Dee  | 22  | 20
+(1 row)
+id | name | age | city_id
+---+------+-----+--------
+4  | Dee  | 22  | 20
+(1 row)
+1 row updated
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+id | name | age | city_id
+---+------+-----+--------
+4  | Dee  | 23  | 20
+(1 row)
+1 row deleted
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+id | name | age | city_id
+---+------+-----+--------
+(0 rows)
+1 row inserted
+id | name | age | city_id
+---+------+-----+--------
+4  | Dee  | 22  | 20
+(1 row)
+error: no such table: nosuch
+error: no such column: nosuch
+error: index already exists: idx_users_id
+error: parse error at line 1, column 36: expected USING but found end of input
+error: parse error at line 1, column 41: expected HASH or BTREE but found GIN
+OK
+Project
+└─ Project
+   └─ IndexNestedLoopJoin
+      ├─ SeqScan(users)
+      └─ IndexLookup(cities, idx_cities_id, id = ?)
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+Dee  | Split
+(4 rows)
+OK
+id   | name | age | city_id | c
+-----+------+-----+---------+-----
+1000 | Zoe  | 30  | NULL    | NULL
+(1 row)
+Project
+└─ IndexScan(users, idx_users_id, id = 1000)
+OK
+OK
+1 row inserted
+Project
+└─ Filter
+   └─ SeqScan(users)
+id | name | age | city_id
+---+------+-----+--------
+1  | New  | 99  | 10
+(1 row)
+OK
+Project
+└─ IndexScan(users, idx_users_id, id = 1)
+id | name | age | city_id
+---+------+-----+--------
+1  | New  | 99  | 10
+(1 row)

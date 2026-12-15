@@ -85,7 +85,7 @@ class GrammarDocTest {
                 .map(Object::getClass)
                 .collect(Collectors.toSet());
         Set<Class<?>> permitted = new HashSet<>(Arrays.asList(Statement.class.getPermittedSubclasses()));
-        assertEquals(7, permitted.size());
+        assertEquals(8, permitted.size());
         assertEquals(permitted, kinds);
     }
 

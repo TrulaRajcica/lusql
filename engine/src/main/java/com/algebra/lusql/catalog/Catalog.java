@@ -1,5 +1,6 @@
 package com.algebra.lusql.catalog;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,8 @@ import java.util.Objects;
 public final class Catalog {
 
     private final Map<String, TableSchema> tables = new LinkedHashMap<>();
+    /** Ime indeksa (globalno, case-sensitive) -> definicija, u redoslijedu stvaranja. */
+    private final Map<String, IndexDef> indexes = new LinkedHashMap<>();
 
     public Catalog() {
     }
@@ -27,7 +30,47 @@ public final class Catalog {
             throw new CatalogException(CatalogException.Kind.NO_SUCH_TABLE,
                     "no such table: " + name);
         }
+        // indeksi tablice nestaju s tablicom; imena se oslobađaju, indeksi drugih tablica ostaju
+        indexes.values().removeIf(d -> d.table().equals(name));
         tables.remove(name);
+    }
+
+    /**
+     * Registrira definiciju indeksa. Sve provjere prije upisa: neuspjeh ne mijenja catalog.
+     */
+    public void createIndex(IndexDef def) {
+        Objects.requireNonNull(def);
+        TableSchema schema = get(def.table()); // NO_SUCH_TABLE
+        schema.indexOf(def.column()); // NO_SUCH_COLUMN
+        if (indexes.containsKey(def.name())) {
+            throw new CatalogException(CatalogException.Kind.INDEX_EXISTS,
+                    "index already exists: " + def.name());
+        }
+        indexes.put(def.name(), def);
+    }
+
+    /** Nepromjenjiva lista definicija indeksa tablice u redoslijedu stvaranja. */
+    public List<IndexDef> indexes(String table) {
+        List<IndexDef> out = new ArrayList<>();
+        for (IndexDef d : indexes.values()) {
+            if (d.table().equals(table)) {
+                out.add(d);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    public IndexDef index(String name) {
+        IndexDef def = indexes.get(name);
+        if (def == null) {
+            throw new CatalogException(CatalogException.Kind.NO_SUCH_INDEX,
+                    "no such index: " + name);
+        }
+        return def;
+    }
+
+    public boolean indexExists(String name) {
+        return indexes.containsKey(name);
     }
 
     public TableSchema addColumn(String table, Column column) {

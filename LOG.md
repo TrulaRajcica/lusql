@@ -604,3 +604,173 @@ Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak
 - **cijena:** $0.1978
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 6. Trošak koraka faze $2.3825; sub-agenti izvan koraka: reviewer $0.1978; ukupno projekt $21.2695.
+
+## PLAN — Plan v8 odobren   (2026-12-15 14:28 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $5.7296
+- **run:** —
+- **bilješke:** Koraci faze 6 (indeksi, ocjena 4): S-601..S-610 — Index/HashIndex, SortedIndex, parser CREATE INDEX + BETWEEN, sinkronizacija (Opus), odabir indeksa u planneru (Opus), benchmark, .plan, indeks u joinu, golden index_tier, INDEXES.md. NULL se ne indeksira; jedina izmjena postojećih testova: AstTest i GrammarDocTest u S-603 (7 -> 8 naredbi).. Koraka u aktivnoj fazi 6: 10. Sub-agenti izvan koraka: planner $5.7296.
+
+## ODLUKA — Faza 6: izmjena postojećih testova u S-603 (AstTest, GrammarDocTest)   (2026-12-15 14:28 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Odobreno s planom v8. Jedine izmjene postojećih testova u fazi 6, obje u S-603, iste jačine: (1) AstTest.exhaustiveSwitchAndSealed — nova grana 'case CreateIndexStmt c -> "createIndex"' (bez default grane), novi assert za CreateIndexStmt, broj permitted podklasa Statement 7 -> 8; (2) GrammarDocTest.sqlBlocksParseAndCoverAllStatementKinds — broj vrsta naredbi 7 -> 8 (usporedba skupa klasa ostaje, pa GRAMMAR.md mora imati CREATE INDEX primjer). Razlog: sealed Statement dobiva osmu naredbu (CREATE INDEX); bez izmjene iscrpan switch ne kompajlira. Svi ostali postojeći testovi (MalformedInputParserTest, LexerTest, JoinParserTest, ...) ostaju doslovno nepromijenjeni.
+
+## ODLUKA — Faza 6: NULL ključevi, USING, hash za raspon, DROP/CREATE   (2026-12-15 14:28 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** (1) Indeksi NE drže NULL ključeve; planner nikad ne bira indeks za x = NULL ni IS [NOT] NULL, pa takvi upiti idu kroz SeqScan + Filter (x = NULL vraća 0 redova). (2) USING HASH|BTREE je obavezan; INDEX/USING/HASH/BTREE/BETWEEN su kontekstne riječi (KEYWORDS ostaje 30); BETWEEN = (x >= a) AND (x <= b). (3) Hash indeks za raspon pada na SeqScan + Filter (dokumentirani kompromis). (4) DROP TABLE briše definicije i instance indeksa tablice; createTable obrambeno čisti zaostale — rizik iz faze 2 (slotovi kreću od 0). Stupac indeksa traži se po imenu pri svakoj upotrebi, pa ALTER ADD COLUMN ne kvari indekse. (5) Desinkronizacija indeksa je glasna greška ('stale index entry'), nikad tihi krivi red.
+
+## S-601 — Index sučelje i HashIndex (duplikati ključa -> popis RID-ova, NULL se ne indeksira)   (2026-12-15 14:30 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/catalog/IndexKind.java, engine/src/main/java/com/algebra/lusql/index/Index.java, engine/src/main/java/com/algebra/lusql/index/HashIndex.java, engine/src/test/java/com/algebra/lusql/index/HashIndexTest.java
+- **test:** `./gradlew test --tests *HashIndexTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.1206
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodani su IndexKind, sučelje Index s ugovorom i HashIndex (HashMap, RID-ovi sortirani po slotu, NULL se ne indeksira, glasne greške za duplikat ili nepostojeći par i za nepodržan tip ključa, range nije podržan). (tokeni ulaz 10 + cache čitanje 67347 + cache upis 22738, izlaz 5698)
+
+## S-602 — SortedIndex (TreeMap, BTREE): jednakost i rasponi s uključivim/isključivim granicama   (2026-12-15 14:31 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/index/SortedIndex.java, engine/src/test/java/com/algebra/lusql/index/SortedIndexTest.java
+- **test:** `./gradlew test --tests *SortedIndexTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.1077
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodan SortedIndex (TreeMap, Values::compare, BTREE): jednakost i rasponi s uključivim/isključivim granicama, prazni intervali bez iznimke; SortedIndexTest uključuje usporedbu s HashIndexom na 1000 operacija. (tokeni ulaz 12 + cache čitanje 91479 + cache upis 17564, izlaz 5457)
+
+## S-603 — Parser: CREATE INDEX ... USING HASH|BTREE i BETWEEN (desugar u >= AND <=), uz GRAMMAR.md   (2026-12-15 14:34 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/CreateIndexStmt.java, engine/src/main/java/com/algebra/lusql/parser/Statement.java, engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/src/main/java/com/algebra/lusql/analyzer/Analyzer.java, engine/docs/GRAMMAR.md, engine/src/test/java/com/algebra/lusql/parser/IndexParserTest.java, engine/src/test/java/com/algebra/lusql/parser/AstTest.java, engine/src/test/java/com/algebra/lusql/parser/GrammarDocTest.java
+- **test:** `./gradlew test --tests com.algebra.lusql.parser.* && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.7428
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Parser prihvaća CREATE INDEX ... USING HASH|BTREE (CreateIndexStmt, 8 naredbi) i x BETWEEN a AND b kao (x >= a) AND (x <= b) na razini usporedbe; kontekstne riječi, KEYWORDS ostaje 30; GRAMMAR.md ažuriran; AstTest i GrammarDocTest izmijenjeni samo prema odobrenoj točki (f) (7 -> 8, nova grana switcha, import IndexKind). (tokeni ulaz 30 + cache čitanje 603230 + cache upis 58019, izlaz 16597)
+
+## S-604 — Sinkronizacija indeksa na svakoj mutaciji (IndexedStorage), definicije indeksa u Catalogu, DROP/CREATE i ALTER   (2026-12-15 14:37 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/catalog/IndexDef.java, engine/src/main/java/com/algebra/lusql/catalog/CatalogException.java, engine/src/main/java/com/algebra/lusql/catalog/Catalog.java, engine/src/main/java/com/algebra/lusql/index/IndexedStorage.java, engine/src/test/java/com/algebra/lusql/index/IndexSyncTest.java
+- **test:** `./gradlew test --tests *IndexSyncTest && ./gradlew test` → test: zeleno (1.2s) / test: zeleno (1.4s)
+- **pokušaji:** 1
+- **cijena:** $0.8059
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Definicije indeksa u Catalogu (IndexDef, createIndex/indexes/index/indexExists, drop uklanja indekse tablice) i dekorator IndexedStorage: backfill, sinkronizacija na insert/update/delete (prvo delegat pa indeksi), pozicija stupca po imenu (ALTER sigurno), createTable/dropTable uklanjaju indekse (rizik DROP/CREATE), verify(). (tokeni ulaz 30 + cache čitanje 607648 + cache upis 57212, izlaz 19911)
+
+## S-605 — CREATE INDEX kroz SQL i odabir indeksa u planneru (IndexScan za = i raspone; hash raspon pada na SeqScan)   (2026-12-15 14:42 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/analyzer/BoundCreateIndex.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundStatement.java, engine/src/main/java/com/algebra/lusql/analyzer/Analyzer.java, engine/src/main/java/com/algebra/lusql/executor/Operator.java, engine/src/main/java/com/algebra/lusql/executor/SeqScan.java, engine/src/main/java/com/algebra/lusql/executor/Filter.java, engine/src/main/java/com/algebra/lusql/executor/Project.java, engine/src/main/java/com/algebra/lusql/executor/NestedLoopJoin.java, engine/src/main/java/com/algebra/lusql/executor/IndexScan.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/main/java/com/algebra/lusql/index/IndexCondition.java, engine/src/main/java/com/algebra/lusql/planner/Planner.java, engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/test/java/com/algebra/lusql/planner/IndexPlannerTest.java
+- **test:** `./gradlew test --tests *IndexPlannerTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.2s)
+- **pokušaji:** 1
+- **cijena:** $1.4913
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** CREATE INDEX kroz SQL (BoundCreateIndex, Executor: catalog pa IndexedStorage s backfillom); Engine koristi IndexedStorage; Planner(catalog, storage, useIndexes) bira IndexScan za = (hash pa btree) i raspone/BETWEEN (btree), hash raspon i NULL/OR/NOT/<> idu SeqScan + Filter; IndexCondition, IndexScan s glasnom 'stale index entry' greškom; label()/children() na operatorima. (tokeni ulaz 48 + cache čitanje 1830395 + cache upis 106491, izlaz 29629)
+
+## S-606 — Mikro-benchmark indeksa: hash i stablo naspram prisilnog seq-scana (20000 redova, zagrijavanje, medijan)   (2026-12-15 14:43 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/java/com/algebra/lusql/bench/IndexBenchmark.java, engine/src/test/java/com/algebra/lusql/bench/IndexBenchmarkTest.java
+- **test:** `./gradlew test --tests *IndexBenchmarkTest && ./gradlew test` → test: zeleno (3.9s) / test: zeleno (4.2s)
+- **pokušaji:** 1
+- **cijena:** $0.2201
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodani IndexBenchmark i IndexBenchmarkTest (20000 redova, 200 upita, 3 runde zagrijavanja, medijan 5 rundi, provjera ispravnosti prije mjerenja, pragovi 5x/3x). Tri stvarna izvođenja: eq 565x/646x/564x, range 181x/199x/191x; izvještaj u build/reports/index-benchmark.txt. (tokeni ulaz 20 + cache čitanje 341864 + cache upis 47467, izlaz 6725)
+
+## INFO — S-606: run_gradle ne prisiljava ponovno izvođenje testova   (2026-12-15 14:43 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Drugi poziv run_gradle test s istim filtrom vratio je :test UP-TO-DATE (Gradle cache), pa se test nije stvarno izvršio. Za ispravnost to je prihvatljivo (Gradle kešira samo uspješne testove nad istim ulazima), ali ponovljena mjerenja benchmarka i provjera flakyja nisu moguća bez --rerun-tasks. Sub-agent je tri stvarna izvođenja dobio mijenjanjem filtra: eq 565x/646x/564x, range 181x/199x/191x (pragovi 5x/3x). Prijedlog za harness: opcija rerun u run_gradle.
+
+## S-607 — .plan <select>: ispis stabla plana (PlanPrinter, Engine.explain) u REPL-u i script modeu   (2026-12-15 14:45 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/planner/PlanPrinter.java, engine/src/main/java/com/algebra/lusql/planner/Planner.java, engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/main/java/com/algebra/lusql/cli/Repl.java, engine/src/main/java/com/algebra/lusql/cli/ScriptRunner.java, engine/src/test/java/com/algebra/lusql/cli/PlanCommandTest.java
+- **test:** `./gradlew test --tests *PlanCommandTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (4.2s)
+- **pokušaji:** 1
+- **cijena:** $0.2392
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodani PlanPrinter (stablo s └─ ├─ │), Planner.explain, Engine.explain i meta-naredba .plan u REPL-u (uz .help redak) i u script modeu (preskače vodeće prazne i -- retke). (tokeni ulaz 28 + cache čitanje 446059 + cache upis 41297, izlaz 9127)
+
+## S-608 — Indeks na unutarnjoj strani joina: IndexNestedLoopJoin + IndexLookup kad je ON ključ indeksiran   (2026-12-15 14:48 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/executor/IndexLookup.java, engine/src/main/java/com/algebra/lusql/executor/IndexNestedLoopJoin.java, engine/src/main/java/com/algebra/lusql/planner/Planner.java, engine/src/test/java/com/algebra/lusql/planner/IndexJoinPlannerTest.java
+- **test:** `./gradlew test --tests *IndexJoinPlannerTest && ./gradlew test` → test: zeleno (1.0s) / test: zeleno (4.2s)
+- **pokušaji:** 1
+- **cijena:** $0.9732
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodani IndexLookup i IndexNestedLoopJoin; Planner.planJoins za unutarnju stranu s indeksiranim ON ključem (stupac = stupac) bira HASH pa BTREE i radi lookup po vanjskom redu; NULL ključ ne spaja, ON se ponovno provjerava; bez indeksa plan nepromijenjen. Tumačenje: lookup ovisi samo o prvoj prikladnoj EQ jednakosti. (tokeni ulaz 30 + cache čitanje 846301 + cache upis 78688, izlaz 20520)
+
+## ODLUKA — S-608: index lookup u joinu samo po prvoj EQ jednakosti stupac–stupac   (2026-12-15 14:48 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Tumačenje sub-agenta (u skladu s ugovorom "za taj stupac"): planner gleda samo PRVU prikladnu EQ jednakost stupac–stupac na tom joinu. Ako stupac unutarnje tablice u njoj nema indeks, ostaje NestedLoopJoin i kasnije jednakosti se ne pretražuju. Ispravnost nije ugrožena (ON se uvijek ponovno provjerava), moguće je samo propušteno ubrzanje. IndexLookup zadržava ključ do sljedećeg bind.
+
+## S-609 — Golden skripta index_tier.sql -> index_tier.out (razina 4 kroz script mode, s .plan)   (2026-12-15 14:51 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/sql/index_tier.sql, engine/src/test/sql/index_tier.out, engine/src/test/java/com/algebra/lusql/IndexTierGoldenTest.java
+- **test:** `./gradlew test --tests *IndexTierGoldenTest && ./gradlew test` → test: zeleno (1.0s) / test: zeleno (4.2s)
+- **pokušaji:** 1
+- **cijena:** $0.5353
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Dodana golden skripta razine 4 index_tier.sql s ručno izvedenim index_tier.out (uključujući .plan stabla: IndexScan za = i raspone, SeqScan za hash raspon, NULL i nakon DROP, IndexLookup u joinu, greške CREATE INDEX) i IndexTierGoldenTest kroz ScriptRunner i Main uz provjeru pokrivenosti. (tokeni ulaz 36 + cache čitanje 953903 + cache upis 82455, izlaz 23368)
+
+## S-610 — Dokumentacija indeksa (engine/docs/INDEXES.md) provjerena testom   (2026-12-15 14:54 UTC)
+- **ishod:** PASS
+- **agent / model:** docs-agent / claude-haiku-5-5
+- **promijenjeno:** engine/docs/INDEXES.md, engine/src/test/java/com/algebra/lusql/index/IndexDocTest.java
+- **test:** `./gradlew test --tests *IndexDocTest && ./gradlew test` → test: zeleno (1.0s) / test: zeleno (4.3s)
+- **pokušaji:** 1
+- **cijena:** $0.0403
+- **run:** 2ddc3af7-140c-44f8-8e7d-0a13a12770d2
+- **bilješke:** Napisan engine/docs/INDEXES.md (8 sekcija: strukture, sintaksa, NULL, sinkronizacija, odabir indeksa, plan, benchmark, izvan opsega) s izvršnim ```sql blokom (oba tipa indeksa, tri .plan retka) i IndexDocTest koji ga provjerava; produkcijski kod i GRAMMAR.md nedirnuti. (tokeni ulaz 36 + cache čitanje 1278841 + cache upis 107782, izlaz 28160)
+
+## INFO — Recenzija faze 6: OK   (2026-12-15 14:56 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Neovisni reviewer: sinkronizacija indeksa (svi putevi pisanja kroz IndexedStorage, DROP/CREATE, ALTER), odabir indeksa (NULL/OR/NOT/<>/IS NULL/stupac-stupac idu SeqScan, hash samo za =, rezidual sačuvan), IndexNestedLoopJoin (NULL ne spaja, ON ponovno provjeren), usporedbe preko Values/equals, benchmark i golden nisu oslabljeni. Orkestrator je git diffom potvrdio da su od postojećih testova izmijenjeni samo AstTest i GrammarDocTest (odobreno). Nalazi niske ozbiljnosti (trenutno nedostižni): (1) Executor.java:63-69 — catalog.createIndex prije IndexedStorage.createIndex, pa bi neuspjeli backfill ostavio definiciju bez indeksa; (2) IndexedStorage.java:138-144 — insert upisuje red prije indeksa, pa bi iznimka u index.insert ostavila red bez unosa. Oba nedostižna uz tipove Long/String/Boolean; kandidati za učvršćivanje u kasnijoj fazi.
+
+## FAZA 6 — Faza zelena i zatvorena   (2026-12-15 14:59 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (0.6s)
+- **pokušaji:** 0
+- **cijena:** $0.4046
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 7. Trošak koraka faze $5.2764; sub-agenti izvan koraka: reviewer $0.4046; ukupno projekt $32.6801.

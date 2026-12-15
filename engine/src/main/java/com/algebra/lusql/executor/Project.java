@@ -41,4 +41,14 @@ public final class Project implements Operator {
         open = false;
         child.close();
     }
+
+    @Override
+    public String label() {
+        return "Project";
+    }
+
+    @Override
+    public java.util.List<Operator> children() {
+        return java.util.List.of(child);
+    }
 }

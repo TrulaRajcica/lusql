@@ -1,5 +1,6 @@
 package com.algebra.lusql.parser;
 
+import com.algebra.lusql.catalog.IndexKind;
 import com.algebra.lusql.catalog.Type;
 import com.algebra.lusql.lexer.LexException;
 import com.algebra.lusql.lexer.Lexer;
@@ -15,7 +16,8 @@ import java.util.Objects;
  * Parser rekurzivnim spustom; izrazi se parsiraju precedence climbingom.
  *
  * <p>Snage vezanja (od najslabije): OR=1, AND=2, NOT=3 (prefiks), IS [NOT] NULL=4 (postfiks, najviše
- * jednom), usporedbe=5 (neasocijativne), primary=6.
+ * jednom), usporedbe i BETWEEN=5 (neasocijativne), primary=6. {@code x BETWEEN a AND b} se odmah prevodi u
+ * {@code (x >= a) AND (x <= b)}.
  */
 public final class Parser {
     private static final int BP_NONE = 0;
@@ -84,6 +86,10 @@ public final class Parser {
             switch (t.text()) {
                 case "CREATE" -> {
                     advance();
+                    if (checkContextual("INDEX")) {
+                        advance();
+                        return parseCreateIndex();
+                    }
                     return parseCreateTable();
                 }
                 case "DROP" -> {
@@ -265,6 +271,30 @@ public final class Parser {
         return new CreateTableStmt(table, cols);
     }
 
+    /** INDEX je već pročitan. USING je obavezan; INDEX/USING/HASH/BTREE su kontekstne riječi. */
+    private Statement parseCreateIndex() {
+        String name = parseIdent();
+        expectKeyword("ON");
+        String table = parseIdent();
+        expect(TokenType.LPAREN, "(");
+        String column = parseIdent();
+        expect(TokenType.RPAREN, ")");
+        if (!checkContextual("USING")) {
+            throw error("USING");
+        }
+        advance();
+        IndexKind kind;
+        if (checkContextual("HASH")) {
+            kind = IndexKind.HASH;
+        } else if (checkContextual("BTREE")) {
+            kind = IndexKind.BTREE;
+        } else {
+            throw error("HASH or BTREE");
+        }
+        advance();
+        return new CreateIndexStmt(name, table, column, kind);
+    }
+
     private Statement parseDropTable() {
         expectKeyword("TABLE");
         boolean ifExists = false;
@@ -342,6 +372,15 @@ public final class Parser {
 
     private boolean checkKeyword(String keyword) {
         return peek().isKeyword(keyword);
+    }
+
+    /** Kontekstna (nerezervirana) riječ: IDENTIFIER čiji je tekst, bez obzira na veličinu slova, {@code word}. */
+    private static boolean isContextual(Token t, String word) {
+        return t.type() == TokenType.IDENTIFIER && t.text().toUpperCase(Locale.ROOT).equals(word);
+    }
+
+    private boolean checkContextual(String word) {
+        return isContextual(peek(), word);
     }
 
     private boolean accept(TokenType type) {
@@ -428,6 +467,19 @@ public final class Parser {
                 advance();
                 Expr right = parsePrimary();
                 left = new BinaryExpr(cmp, left, right);
+                level = BP_CMP;
+            } else if (isContextual(t, "BETWEEN")) {
+                // x BETWEEN a AND b  ==  (x >= a) AND (x <= b); razina usporedbe, neasocijativno
+                if (BP_CMP < minBindingPower || level <= BP_CMP) {
+                    break;
+                }
+                advance();
+                Expr lo = parsePrimary();
+                expectKeyword("AND");
+                Expr hi = parsePrimary();
+                left = new BinaryExpr(BinaryOp.AND,
+                        new BinaryExpr(BinaryOp.GE, left, lo),
+                        new BinaryExpr(BinaryOp.LE, left, hi));
                 level = BP_CMP;
             } else if (t.isKeyword("IS")) {
                 if (BP_IS < minBindingPower || level <= BP_IS) {

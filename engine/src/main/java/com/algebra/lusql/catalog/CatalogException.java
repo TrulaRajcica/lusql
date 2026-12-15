@@ -8,7 +8,9 @@ public final class CatalogException extends RuntimeException {
         NO_SUCH_TABLE,
         DUPLICATE_COLUMN,
         NO_SUCH_COLUMN,
-        INVALID_SCHEMA
+        INVALID_SCHEMA,
+        INDEX_EXISTS,
+        NO_SUCH_INDEX
     }
 
     private final Kind kind;

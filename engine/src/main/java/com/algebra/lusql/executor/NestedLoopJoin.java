@@ -72,4 +72,14 @@ public final class NestedLoopJoin implements Operator {
             left.close();
         }
     }
+
+    @Override
+    public String label() {
+        return "NestedLoopJoin";
+    }
+
+    @Override
+    public java.util.List<Operator> children() {
+        return java.util.List.of(left, right);
+    }
 }

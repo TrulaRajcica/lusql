@@ -1,6 +1,7 @@
 package com.algebra.lusql.executor;
 
 import com.algebra.lusql.analyzer.BoundAlterAddColumn;
+import com.algebra.lusql.analyzer.BoundCreateIndex;
 import com.algebra.lusql.analyzer.BoundCreateTable;
 import com.algebra.lusql.analyzer.BoundDelete;
 import com.algebra.lusql.analyzer.BoundDropTable;
@@ -9,6 +10,7 @@ import com.algebra.lusql.analyzer.BoundSelect;
 import com.algebra.lusql.analyzer.BoundStatement;
 import com.algebra.lusql.analyzer.BoundUpdate;
 import com.algebra.lusql.catalog.Catalog;
+import com.algebra.lusql.index.IndexedStorage;
 import com.algebra.lusql.planner.Planner;
 import com.algebra.lusql.storage.RID;
 import com.algebra.lusql.storage.Row;
@@ -58,6 +60,14 @@ public final class Executor {
             case BoundUpdate u -> update(u);
             case BoundDelete d -> delete(d);
             case BoundSelect s -> select(s);
+            case BoundCreateIndex c -> {
+                if (!(storage instanceof IndexedStorage indexed)) {
+                    throw new IllegalStateException("indexes require IndexedStorage");
+                }
+                catalog.createIndex(c.def());
+                indexed.createIndex(c.def()); // backfill
+                yield Result.ok();
+            }
         };
     }
 
