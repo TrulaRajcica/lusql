@@ -6,7 +6,10 @@ PreToolUse   — policy. Sub-agent (u ulazu ima agent_id): čita samo engine/, d
                piše samo pod engine/; postojeći test koji nije u datotekama aktivnog koraka → pita
                čovjeka; nema ljuske ni mreže; od MCP alata smije samo gate i čitanje stanja.
                Glavna sesija (orkestrator): ne piše engine/ (to rade sub-agenti), ne uređuje LOG.md,
-               PLAN.md ni state/ (samo MCP alati). Nitko ne čita .env.
+               PLAN.md, state/ ni runs/ (samo MCP alati i hookovi) — ni alatom, ni ljuskom, ni kodom
+               interpretera (python -c, heredoc, skripta iz datoteke); nema mreže iz ljuske ni iz koda.
+               Nitko ne čita .env. Ljuska glavne sesije i dalje nije pješčanik: ovo su heuristike nad
+               tekstom naredbe (model prijetnji, G1).
 PostToolUse  — svaki poziv alata u runs/<session_id>.jsonl (alat, tko, korak, trajanje, ishod).
 SubagentStart/SubagentStop — početak i kraj sub-agenta; na kraju tokeni i cijena iz njegovog transkripta,
                uz korak i pokušaj iz state/ (iz toga step_finish računa trošak koraka).
@@ -35,9 +38,20 @@ HUMAN_MCP = {"plan_save", "step_retry", "phase_complete"}   # uvijek potvrda čo
 READ_TOOLS = {"Read", "Glob", "Grep", "LS", "NotebookRead"}
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 NETWORK_TOOLS = {"WebFetch", "WebSearch"}
-PROTECTED = re.compile(r"(^|[\s/'\"=])(engine/|LOG\.md|PLAN\.md|state/)")
+PROTECTED = re.compile(r"(^|[\s/'\"=(])(engine/|LOG\.md|PLAN\.md|state/|runs/)")
 WRITE_CMD = re.compile(r"(^|\s)(tee|mv|cp|rm|truncate|dd|install|touch|ln)(\s|$)|\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i")
 REDIRECT = re.compile(r"(?<![0-9&<])>{1,2}(?!&)\s*([^\s;|&]+)")
+# Mreža iz ljuske: alati koji otvaraju vezu prema van (git push je zabranjen u postavkama).
+NET_CMD = re.compile(r"(^|[\s;&|(`])(curl|wget|nc|ncat|netcat|ssh|scp|sftp|rsync|telnet|ftp)(\s|$)")
+# Kod interpretera: pisanje u datoteke i mreža (heuristika — vidi G1 u modelu prijetnji).
+CODE_WRITE = re.compile(r"open\([^)]*,\s*(?:mode\s*=\s*)?['\"][rbt]*[wax+][rwxabt+]*['\"]|write_text|write_bytes|\.write\(|unlink|"
+                        r"os\.(remove|replace|rename|truncate)|\.rename\(|shutil\.|writeFileSync|appendFile|"
+                        r"\bfs\.(write|append|rm|unlink)")
+CODE_NET = re.compile(r"\burllib\b|\brequests\.|http\.client|\bsocket\.|\bhttpx\b|\bfetch\(|XMLHttpRequest|"
+                      r"\bLWP::|Net::HTTP")
+INTERP = re.compile(r"(^|[\s;&|(])(python3?(\.\d+)?|node|perl|ruby|bash|sh|zsh)(\s|$)")
+SCRIPT_ARG = re.compile(r"(?:^|[\s;&|(])(?:python3?(?:\.\d+)?|node|perl|ruby|bash|sh|zsh)\s+(?:-[A-Za-z]+\s+)*"
+                        r"([^\s;&|<>-][^\s;&|<>]*\.(?:py|js|mjs|pl|rb|sh))")
 # interni alati Claude Codea bez pristupa datotekama (predaja rezultata, popis zadataka, učitavanje shema)
 HARMLESS = {"SubagentHandback", "TodoWrite", "ToolSearch"}
 
@@ -97,6 +111,9 @@ def decide(event: dict) -> tuple[str | None, str]:
     if tool == "Bash" and re.search(r"(^|[\s/\"'])\.env(?!\.example)\b", inp.get("command", "")):
         return "deny", "pristup .env datoteci nije dopušten nikome"
 
+    if tool in NETWORK_TOOLS:
+        return "deny", "mreža nije dopuštena nikome (WebFetch/WebSearch)"
+
     if tool.startswith("mcp__"):
         name = tool[len(MCP_PREFIX):] if tool.startswith(MCP_PREFIX) else None
         if sub and name not in SUBAGENT_MCP:
@@ -144,9 +161,49 @@ def _decide_main(root: Path, tool: str, inp: dict, rel: str | None, raw: str | N
             return "deny", "engine/ pišu samo sub-agenti harnessa (CLAUDE.md) — delegiraj korak"
         if rel in ("LOG.md", "PLAN.md") or top == "state":
             return "deny", f"{rel} se mijenja samo MCP alatima harnessa (step_*, plan_save, log_note)"
-    if tool == "Bash" and bash_writes_protected(inp.get("command", "")):
-        return "deny", "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/ — koristi sub-agente i MCP alate"
+        if top == "runs":
+            return "deny", f"{rel}: trace pišu samo hookovi (hash lanac)"
+    if tool == "Bash":
+        cmd = inp.get("command", "")
+        if bash_writes_protected(cmd):
+            return "deny", ("ljuska ne smije mijenjati engine/, LOG.md, PLAN.md, state/ ni runs/ — "
+                            "koristi sub-agente i MCP alate")
+        if NET_CMD.search(_strip_quoted(cmd)):
+            return "deny", "mreža iz ljuske nije dopuštena (curl, wget, ssh, …)"
+        verdict = code_verdict(root, cmd)
+        if verdict:
+            return "deny", verdict
     return None, ""
+
+
+def _code_bodies(root: Path, cmd: str) -> list[tuple[str, str]]:
+    """Kod koji naredba predaje interpreteru: -c/-e argumenti, heredoc tijela i skripte iz datoteke."""
+    bodies: list[tuple[str, str]] = []
+    if INTERP.search(cmd):
+        for m in re.finditer(r"\s-[ce]\s+(?:'([^']*)'|\"((?:\\.|[^\"\\])*)\")", cmd, flags=re.S):
+            bodies.append(("-c/-e", m.group(1) if m.group(1) is not None else m.group(2)))
+        for m in re.finditer(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n(.*?)\n\1\b", cmd, flags=re.S):
+            bodies.append(("heredoc", m.group(2)))
+    for m in SCRIPT_ARG.finditer(cmd):
+        p = Path(m.group(1)).expanduser()
+        p = p if p.is_absolute() else root / p
+        try:
+            if p.is_file() and p.stat().st_size < 1_000_000:
+                bodies.append((m.group(1), p.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            pass
+    return bodies
+
+
+def code_verdict(root: Path, cmd: str) -> str | None:
+    """Razlog odbijanja ako kod interpretera piše u zaštićene putove ili otvara mrežu; inače None."""
+    for where, body in _code_bodies(root, cmd):
+        if CODE_NET.search(body):
+            return f"kod interpretera ({where}) otvara mrežu — nije dopušteno"
+        if PROTECTED.search(body) and CODE_WRITE.search(body):
+            return (f"kod interpretera ({where}) spominje engine/, LOG.md, PLAN.md, state/ ili runs/ i piše "
+                    "datoteke — te putove mijenjaju samo sub-agenti, MCP alati i hookovi")
+    return None
 
 
 def _strip_quoted(cmd: str) -> str:

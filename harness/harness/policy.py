@@ -85,6 +85,16 @@ def _is_test_path(p: PurePosixPath) -> bool:
     return "test" in p.parts or p.name.endswith("Test.java")
 
 
+# Build konfiguracija odlučuje koji se testovi uopće izvršavaju (exclude, enabled = false, filteri),
+# pa je njena izmjena jednako osjetljiva kao izmjena testa.
+BUILD_CONFIG_NAMES = {"build.gradle.kts", "settings.gradle.kts", "build.gradle", "settings.gradle",
+                      "gradle.properties", "gradlew", "gradlew.bat"}
+
+
+def _is_build_config(p: PurePosixPath) -> bool:
+    return p.name in BUILD_CONFIG_NAMES or "gradle" in p.parts[:2] or "buildSrc" in p.parts
+
+
 def classify(action: Action, *, existing: Callable[[str], bool] = lambda _p: False) -> tuple[Decision, str]:
     base = KIND_RULES.get(action.kind)
     if base is None:
@@ -106,6 +116,9 @@ def classify(action: Action, *, existing: Callable[[str], bool] = lambda _p: Fal
             # Prepisivanje POSTOJEĆEG testa = potencijalno slabljenje testa → čovjek.
             if action.kind == "write_file" and _is_test_path(p) and existing(str(p)):
                 return Decision.APPROVE, f"mijenja postojeći test: {action.path}"
+            # Build konfiguracija može isključiti testove bez diranja ijednog testa → čovjek.
+            if action.kind == "write_file" and _is_build_config(p):
+                return Decision.APPROVE, f"mijenja build konfiguraciju (može isključiti testove): {action.path}"
     return base, "pravilo za vrstu akcije"
 
 

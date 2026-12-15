@@ -24,7 +24,8 @@ from pathlib import Path
 from typing import Any
 
 from . import models
-from .gate import Gate, GateResult
+from . import trace
+from .gate import Gate, GateResult, count_tests
 from .logbook import LogEntry, Logbook
 from .plan import PHASE_SCHEMA, STEP_SCHEMA, Plan, PlanError, PlanStore, check_steps, render_markdown, to_step
 from .prompts import render_step
@@ -138,6 +139,30 @@ class Workflow:
             return 0.0
         return (self.clock() - datetime.fromisoformat(st.started_at)).total_seconds() / 60
 
+    def _anchors(self, runs: list[str]) -> str:
+        """Run id-ovi sa sidrom: hash zadnjeg retka tracea u trenutku upisa (LOG ga čuva svojim hashom)."""
+        out = []
+        for r in runs:
+            h = trace.head(self.root / "runs" / f"{r}.jsonl")
+            out.append(f"{r}@{h[:16]}" if h else r)
+        return ", ".join(out)
+
+    def _test_guard(self, state: HarnessState) -> tuple[bool, str, tuple[int, int]]:
+        """Broj izvršenih testova ne smije pasti, a broj preskočenih ne smije rasti u odnosu na zadnji zeleni gate.
+
+        Hvata isključivanje testova kroz build skriptu, @Disabled ili brisanje — gate bi inače bio zelen."""
+        executed, skipped = count_tests(self.root / "engine") or (0, 0)
+        problems = []
+        if executed < state.tests_executed:
+            problems.append(f"broj izvršenih testova pao je s {state.tests_executed} na {executed}")
+        if skipped > state.tests_skipped:
+            problems.append(f"broj preskočenih testova porastao je s {state.tests_skipped} na {skipped}")
+        if problems:
+            return False, ("ČUVAR TESTOVA: " + "; ".join(problems) + ". Testovi se ne smiju isključivati, "
+                           "preskakati ni brisati da bi gate prošao (CLAUDE.md, pravilo 4). Ako je smanjenje "
+                           "namjerno, to odobrava čovjek."), (executed, skipped)
+        return True, "", (executed, skipped)
+
     def _block(self, state: HarnessState, step: dict, st: StepState, reason: str, *, agent: str = "",
                files: list[str] | None = None, cost: float = 0.0, runs: list[str] | None = None) -> dict:
         st.status, st.last_error = "blocked", reason[:1000]
@@ -146,7 +171,7 @@ class Workflow:
         self._save(state, f"{step['id']} blokiran")
         self._log(step_id=step["id"], title=step["title"], agent=agent or step["agent"], model=st.model or "—",
                   outcome="BLOCKED — STOP & REPORT", attempts=st.attempts, files=files or [], cost_usd=cost,
-                  notes=reason[:1500], run_id=", ".join(runs or []))
+                  notes=reason[:1500], run_id=self._anchors(runs or []))
         return {"ok": True, "status": "blocked", "stop": True,
                 "message": f"STOP & REPORT: {step['id']} je blokiran. Javi čovjeku razlog i stani. Razlog: {reason[:600]}"}
 
@@ -219,6 +244,13 @@ class Workflow:
                                                       "nedostaju datoteke koraka: " + ", ".join(missing))], "provjera datoteka"
         else:
             passed, results, cmd = self._gates(step)
+            if passed and step["gate_command"] in ("build", "test"):
+                ok, why, counts = self._test_guard(state)
+                if not ok:
+                    passed = False
+                    results.append(GateResult("čuvar testova", False, 1, 0.0, why))
+                else:
+                    state.tests_executed, state.tests_skipped = counts
         cost, tokens, runs = self._usage(step_id, st.attempts)
         result_txt = " / ".join(f"{r.name}: {'zeleno' if r.passed else 'CRVENO'} ({r.duration_s:.1f}s)" for r in results)
 
@@ -230,7 +262,7 @@ class Workflow:
             self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
                       outcome="PASS", test_command=cmd, test_result=result_txt, attempts=st.attempts,
                       files=files, cost_usd=cost, notes=f"{summary[:800]} ({tokens})",
-                      run_id=", ".join(runs))
+                      run_id=self._anchors(runs))
             return {"ok": True, "status": "done", "passed": True, "gate": result_txt, "cost_usd": round(cost, 6)}
 
         tail = results[-1].output_tail[-3000:]
@@ -244,7 +276,7 @@ class Workflow:
         self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
                   outcome=f"FAIL (pokušaj {st.attempts}/{step['max_attempts']})", test_command=cmd,
                   test_result=result_txt, attempts=st.attempts, files=files, cost_usd=cost,
-                  notes=f"{summary[:400]} — gate crven, slijedi popravak", run_id=", ".join(runs))
+                  notes=f"{summary[:400]} — gate crven, slijedi popravak", run_id=self._anchors(runs))
         return {"ok": True, "status": "in_progress", "passed": False, "gate": result_txt, "output_tail": tail,
                 "attempts_left": step["max_attempts"] - st.attempts,
                 "next": "Pozovi step_start za sljedeći pokušaj i proslijedi izlaz gatea sub-agentu. Testove ne slabi."}
@@ -327,6 +359,12 @@ class Workflow:
         if open_steps:
             raise WorkflowError(f"faza {n} ima nedovršene korake: {', '.join(open_steps)}")
         r = self.gate.run("build")
+        if r.passed:
+            ok, why, counts = self._test_guard(state)
+            if ok:
+                state.tests_executed, state.tests_skipped = counts
+            else:
+                r = GateResult("build", False, 1, r.duration_s, why)
         if not r.passed:
             self._log(step_id=f"FAZA {n}", title="Phase gate CRVEN", agent="orkestrator", model="—", outcome="INFO",
                       test_command="./gradlew build", test_result="CRVENO", notes=r.output_tail[-800:])

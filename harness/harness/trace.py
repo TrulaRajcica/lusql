@@ -2,10 +2,18 @@
 
 Svaki span ima run_id, span_id i parent_id, pa se iz datoteke može rekonstruirati stablo
 pokretanja: run → faza → korak → pokušaj → poziv modela / alata / gate.
+
+Hash lanac: svaki događaj nosi "prev" = sha256 prethodnog retka iste datoteke (prvi: GENESIS).
+Izmjena ili brisanje bilo kojeg ranijeg retka prekida lanac (verify_chain). Hookovi pišu iz više
+procesa istodobno, pa se čitanje zadnjeg retka i dopisivanje rade pod ekskluzivnim zaključavanjem.
+Sidro: step_finish upisuje hash zadnjeg retka (head) u LOG.md, koji je zaštićen svojim hashom, pa ni
+ponovno izračunat lanac ne prolazi neopaženo.
 """
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import json
 import time
 import uuid
@@ -14,9 +22,69 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+GENESIS = "0" * 64
+
 
 def new_id() -> str:
     return uuid.uuid4().hex[:12]
+
+
+def line_hash(line: str) -> str:
+    return hashlib.sha256(line.rstrip("\n").encode("utf-8")).hexdigest()
+
+
+def _last_line(f) -> str | None:
+    """Zadnji neprazni redak otvorene datoteke (čita od kraja u blokovima)."""
+    f.seek(0, 2)
+    end = f.tell()
+    if end == 0:
+        return None
+    buf, pos = b"", end
+    while pos > 0:
+        step = min(4096, pos)
+        pos -= step
+        f.seek(pos)
+        buf = f.read(step) + buf
+        lines = buf.rstrip(b"\n").split(b"\n")
+        if len(lines) > 1 or pos == 0:
+            return lines[-1].decode("utf-8", errors="replace")
+    return None
+
+
+def head(path: Path) -> str | None:
+    """Hash zadnjeg retka trace datoteke — sidro koje workflow upisuje u LOG."""
+    if not Path(path).exists():
+        return None
+    with open(path, "rb") as f:
+        last = _last_line(f)
+    return line_hash(last) if last else None
+
+
+def verify_chain(lines: list[str]) -> tuple[int, int, str | None]:
+    """(događaja, u lancu, greška). Stari događaji bez "prev" smiju biti samo prije prvog ulančanog."""
+    total = chained = 0
+    prev_line: str | None = None
+    started = False
+    for i, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            if i == len(lines):                      # nedovršen zadnji red datoteke koja se piše
+                break
+            return total, chained, f"red {i} nije ispravan JSON"
+        total += 1
+        if "prev" in e:
+            expected = line_hash(prev_line) if prev_line is not None else GENESIS
+            if e["prev"] != expected:
+                return total, chained, f"red {i}: lanac prekinut (prev ne odgovara prethodnom retku)"
+            started = True
+            chained += 1
+        elif started:
+            return total, chained, f"red {i}: događaj bez prev nakon početka lanca"
+        prev_line = line
+    return total, chained, None
 
 
 class Tracer:
@@ -40,8 +108,16 @@ class Tracer:
             "kind": kind,
             **data,
         }
-        with open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+        with open(self.path, "a+b") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                last = _last_line(f)
+                rec["prev"] = line_hash(last) if last else GENESIS
+                f.seek(0, 2)
+                f.write((json.dumps(rec, ensure_ascii=False, default=str) + "\n").encode("utf-8"))
+                f.flush()
+            finally:
+                fcntl.flock(f, fcntl.LOCK_UN)
         return rec
 
     @contextmanager

@@ -46,6 +46,8 @@ class HarnessState:
     steps: dict[str, StepState] = field(default_factory=dict)
     total_cost_usd: float = 0.0
     overhead_counted_until: str | None = None   # planer/recenzent uračunati do ovog trenutka (ts tracea)
+    tests_executed: int = 0           # zadnji zeleni gate: izvršeni testovi (broj ne smije pasti)
+    tests_skipped: int = 0            # zadnji zeleni gate: preskočeni testovi (broj ne smije rasti)
     updated_at: str | None = None
     updated_by: str | None = None
     reason: str | None = None

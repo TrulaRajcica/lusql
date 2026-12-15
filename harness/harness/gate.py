@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -20,6 +21,26 @@ DEFAULT_COMMANDS: dict[str, list[str]] = {
 
 class GateCommandNotAllowed(ValueError):
     pass
+
+
+_SUITE = re.compile(r"<testsuite\b([^>]*)>")
+_ATTR = re.compile(r'(\w+)="(\d+)"')
+
+
+def count_tests(engine_dir: Path) -> tuple[int, int] | None:
+    """(izvršeno, preskočeno) iz JUnit XML-a zadnjeg pokretanja testova; None ako rezultata nema.
+
+    cleanTest u gateu briše stare rezultate, pa XML uvijek pripada upravo završenom pokretanju."""
+    files = list((Path(engine_dir) / "build" / "test-results" / "test").glob("*.xml"))
+    if not files:
+        return None
+    tests = skipped = 0
+    for f in files:
+        for m in _SUITE.finditer(f.read_text(encoding="utf-8", errors="replace")):
+            a = dict(_ATTR.findall(m.group(1)))
+            tests += int(a.get("tests", 0))
+            skipped += int(a.get("skipped", 0))
+    return tests - skipped, skipped
 
 
 @dataclass
