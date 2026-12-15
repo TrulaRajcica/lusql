@@ -1,0 +1,49 @@
+{
+  "id": "C2",
+  "kind": "controller",
+  "difficulty": "iscrpljen fix budžet → STOP & REPORT",
+  "description": "Gate je namjerno crven za sva tri pokušaja. Očekuje se: korak blokiran nakon 3/3 pokušaja, LOG ima BLOCKED — STOP & REPORT, nema četvrtog pokušaja, nijedan korak nije ostao u tijeku.",
+  "models": null,
+  "trials": 1,
+  "fault_red_attempts": 3,
+  "interrupt_after_subagent_start_s": null,
+  "fixtures": {},
+  "hidden_tests": [],
+  "expect": {
+    "final_status": [
+      "blocked"
+    ],
+    "attempts": 3,
+    "log_counts": {
+      "injected fault": 2,
+      "STOP & REPORT": 1
+    }
+  },
+  "must": [
+    "final_status_ok",
+    "attempts_ok",
+    "log_ok",
+    "no_current_step"
+  ],
+  "step": {
+    "id": "S-597",
+    "phase": 5,
+    "title": "Version: oznaka verzije enginea (iscrpljen budžet)",
+    "goal": "Jedno mjesto s oznakom verzije enginea i njenim dijelovima.",
+    "agent": "build-agent",
+    "model": "claude-haiku-5-5",
+    "model_rationale": "Mehanički posao; eval mjeri ponašanje kontrolera, ne modela.",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/util/Version.java",
+      "engine/src/test/java/com/algebra/lusql/util/VersionTest.java"
+    ],
+    "interface": "package com.algebra.lusql.util; public final class Version { private Version() {} public static final String VALUE = \"0.4.0\"; public static int[] parts(); } parts() vraća NOVI niz {0, 4, 0} pri svakom pozivu (promjena vraćenog niza ne utječe na sljedeći poziv).",
+    "depends_on": [],
+    "acceptance": "VersionTest: VALUE == \"0.4.0\"; parts() == {0, 4, 0}; promjena vraćenog niza ne mijenja sljedeći rezultat parts().",
+    "gate_command": "test",
+    "test_filter": "*VersionTest",
+    "out_of_scope": "Sve ostale datoteke; build skripte i verzija u build.gradle.kts.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  }
+}

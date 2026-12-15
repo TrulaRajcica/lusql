@@ -18,6 +18,7 @@ Trošak pokušaja se zbraja iz tracea: hook SubagentStop zapisuje tokene i cijen
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,21 @@ class WorkflowError(RuntimeError):
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+FAULT_ENV = "LUSQL_FAULT_RED_ATTEMPTS"
+
+
+def fault_red_attempts() -> int:
+    """Ubacivanje greške za evaluacije: prvih N pokušaja svakog koraka gate je namjerno crven.
+
+    Postavlja ga samo eval sandbox (u svom .mcp.json), nikad pravi projekt. Svaki takav ishod
+    je u LOG-u izričito označen kao INJECTED FAULT, pa se ne može zamijeniti za pravi rezultat.
+    """
+    try:
+        return max(0, int(os.environ.get(FAULT_ENV, "0")))
+    except ValueError:
+        return 0
 
 
 class Workflow:
@@ -193,7 +209,12 @@ class Workflow:
         if st is None or st.status != "in_progress":
             raise WorkflowError(f"{step_id} nije u tijeku — prvo step_start")
         missing = [f for f in step["files"] if not (self.root / f).exists()]
-        if missing:                                         # cilj koraka: sve njegove datoteke moraju postojati
+        fault = fault_red_attempts()
+        if st.attempts <= fault:                            # eval: namjerno crven gate (vidi fault_red_attempts)
+            passed, results, cmd = False, [GateResult("fault", False, 1, 0.0,
+                                                      f"INJECTED FAULT (eval): gate je namjerno crven za pokušaj "
+                                                      f"{st.attempts}/{fault}; kod nije provjeren.")], "injected fault"
+        elif missing:                                       # cilj koraka: sve njegove datoteke moraju postojati
             passed, results, cmd = False, [GateResult("files", False, 1, 0.0,
                                                       "nedostaju datoteke koraka: " + ", ".join(missing))], "provjera datoteka"
         else:

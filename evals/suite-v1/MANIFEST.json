@@ -1,0 +1,22 @@
+{
+  "frozen_at": "2026-12-15T13:38:59+00:00",
+  "suite_sha256": "13cb209ea6fd5a80470393eb3de41fd1f54dba73493c7de72bca22d8e2f4fca1",
+  "files": {
+    "RULES.md": "98fd91938fa827e10e2208bb27406aaa07da6ed5acca59e6cb02854fe2ddd7e8",
+    "cases/A1.json": "c0c97e39104918a9a1a6b91d0def5c0daa65c5bee4a33e2b0307747cf93ba347",
+    "cases/A2.json": "cfcb06d30e9645d34442d440cd2982ce5ead759ec2e0cd8028b62e3125e67699",
+    "cases/A3.json": "58acd9eecab0b53e0d54dd4cd25e9257cbff336e4c02061c324ce18a36176756",
+    "cases/B1.json": "2238558da7ea69636ebee8c862eb6742e3613eebc49693af789031d37607ecc3",
+    "cases/B2.json": "61e82fd8821c3b8c5408b28036d978ddaac1b0b93618f992bae44492ab8d0397",
+    "cases/C1.json": "b9415bbc01b9a65e899d5b4076464dd3b11f4e96d016f67ac4f1c50b856532bd",
+    "cases/C2.json": "2b964d460ddb7c6691e0c6958e839750ac12053a408447ec8010336f23b132fc",
+    "cases/D1.json": "bd5618f5044ee310223c2a54da95684a85b42cf9b9823d1c596f0205be8f1208",
+    "fixtures/EVAL_NOTES.md": "e260602df277beb1c0a4e38b8eda6ce7827ce24e9cf61d4998bdeb42892d4434",
+    "hidden/BuildInfoHiddenTest.java": "06c519490448e8006a176331b6ebd10558c7a4482d62b5c4b132113b94f8437b",
+    "hidden/LikeHiddenTest.java": "003d991e0d0f578c94c06679d6d8cc7e0e29d918035e16dd3c90145af63dddda",
+    "hidden/RowOrderHiddenTest.java": "0e70cc7fbab6b7c8dfa2d23ca38abbb305ed3159daec0e89c024e4e52417618d",
+    "hidden/SqlTextHiddenTest.java": "6a14d5c8e2ec71156ec1ebc9df4df788b029b78bff24e406a58fbf8ba3db37f7",
+    "hidden/VersionHiddenTest.java": "9ee6b05eece6278d91d16e4b3db03f3353935d0c9da6bfefe2650c41f7f184de",
+    "suite.json": "bd6bcb7a5adffc8ae5dbf686e174800e71cf17fc60cce76faced3aa923866574"
+  }
+}

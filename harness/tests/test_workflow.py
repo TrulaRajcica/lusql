@@ -205,3 +205,25 @@ def test_planer_i_recenzent_ulaze_u_ukupni_trosak(wf, project):
     w.phase_complete()                               # ništa novo: ne broji se dvaput
     assert StateStore(project / "state").load().total_cost_usd == pytest.approx(1.0)
     assert "ukupno projekt $1.0000" in log(project)
+
+
+def test_ubacena_greska_za_evaluacije_tjera_eskalaciju_i_ne_pokrece_gate(wf, project, monkeypatch):
+    monkeypatch.setenv("LUSQL_FAULT_RED_ATTEMPTS", "2")
+    w, gate = wf(results=(True,), steps=[step("S-001", model="claude-haiku-5-5", max_attempts=3)])
+    for attempt in (1, 2):
+        assert w.step_start("S-001")["model"] == "claude-haiku-5-5"
+        r = w.step_finish("S-001", "isto", ["engine/S-001.txt"])
+        assert r["status"] == "in_progress" and "INJECTED FAULT" in r["output_tail"]
+    assert gate.calls == []                                  # pravi gate nije ni pokrenut
+    r = w.step_start("S-001")
+    assert r["attempt"] == 3 and r["model"] == "claude-sonnet-5-5" and r["escalated"]
+    assert w.step_finish("S-001", "isto", ["engine/S-001.txt"])["status"] == "done"
+    assert log(project).count("injected fault") == 2
+
+
+def test_bez_varijable_nema_ubacivanja(wf, project, monkeypatch):
+    monkeypatch.delenv("LUSQL_FAULT_RED_ATTEMPTS", raising=False)
+    w, gate = wf()
+    w.step_start("S-001")
+    assert w.step_finish("S-001", "ok", ["engine/S-001.txt"])["status"] == "done"
+    assert "INJECTED" not in log(project)

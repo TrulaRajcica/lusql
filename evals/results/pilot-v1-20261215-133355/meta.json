@@ -1,0 +1,25 @@
+{
+  "suite": "v1",
+  "suite_sha256": "nije-zamrznut",
+  "pilot": true,
+  "repo_head": "9f134e2",
+  "repo_dirty": true,
+  "orchestrator_model": "claude-sonnet-5-5",
+  "started_at": "2026-12-15T13:33:55+00:00",
+  "runs": [
+    "A1-haiku-t1"
+  ],
+  "argv": [
+    "run",
+    "--pilot",
+    "--allow-dirty",
+    "--keep",
+    "--case",
+    "A1",
+    "--model",
+    "claude-haiku-5-5",
+    "--trials",
+    "1"
+  ],
+  "finished_at": "2026-12-15T13:33:59+00:00"
+}

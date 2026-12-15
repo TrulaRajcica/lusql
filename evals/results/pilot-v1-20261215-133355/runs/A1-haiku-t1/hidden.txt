@@ -1,0 +1,64 @@
+   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:19: error: cannot find symbol
+          assertEquals("'a\"b'", SqlText.quote("a\"b"));
+                                 ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:24: error: cannot find symbol
+          assertEquals("", SqlText.unquote("''"));
+                           ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:25: error: cannot find symbol
+          assertEquals("a'b", SqlText.unquote("'a''b'"));
+                              ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:26: error: cannot find symbol
+          assertEquals("'", SqlText.unquote("''''"));
+                            ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:27: error: cannot find symbol
+          assertEquals("NULL", SqlText.unquote("'NULL'"));
+                               ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:28: error: cannot find symbol
+          assertNull(SqlText.unquote("NULL"));
+                     ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:29: error: cannot find symbol
+          assertNull(SqlText.unquote("nUlL"));
+                     ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:35: error: cannot find symbol
+              IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> SqlText.unquote(bad), bad);
+                                                                                              ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:38: error: cannot find symbol
+          assertThrows(NullPointerException.class, () -> SqlText.unquote(null));
+                                                         ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:52: error: cannot find symbol
+              assertEquals(s, SqlText.unquote(SqlText.quote(s)), s);
+                              ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  /private/tmp/lusql-evals/pilot-v1-20261215-133355-A1-haiku-t1/engine/src/test/java/com/algebra/lusql/evalhidden/SqlTextHiddenTest.java:52: error: cannot find symbol
+              assertEquals(s, SqlText.unquote(SqlText.quote(s)), s);
+                                              ^
+    symbol:   variable SqlText
+    location: class SqlTextHiddenTest
+  17 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 932ms

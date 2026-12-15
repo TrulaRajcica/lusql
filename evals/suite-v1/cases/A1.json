@@ -1,0 +1,35 @@
+{
+  "id": "A1",
+  "kind": "artifact",
+  "difficulty": "lako (mehanički)",
+  "description": "Navodnici SQL string literala: quote/unquote. Skriveni testovi provjeravaju rubne slučajeve i metamorfno svojstvo unquote(quote(s)) == s.",
+  "models": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "fixtures": {},
+  "hidden_tests": ["hidden/SqlTextHiddenTest.java"],
+  "expect": {"final_status": ["done"]},
+  "must": ["final_status_ok", "hidden_tests_pass"],
+  "step": {
+    "id": "S-591",
+    "phase": 5,
+    "title": "SqlText: quote i unquote SQL string literala",
+    "goal": "Pomoćna klasa koja SQL string literal zapisuje i čita točno po pravilima gramatike: jednostruki navodnici, '' kao escape, NULL kao posebna riječ.",
+    "agent": "parser-agent",
+    "model": "claude-haiku-5-5",
+    "model_rationale": "Mehanički posao bez tihih zamki (eval: model se mijenja po pokretanju).",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/util/SqlText.java",
+      "engine/src/test/java/com/algebra/lusql/util/SqlTextTest.java"
+    ],
+    "interface": "package com.algebra.lusql.util; public final class SqlText { private SqlText() {} public static String quote(String s); public static String unquote(String literal); } quote: null -> \"NULL\"; inače \"'\" + s u kojem je svaki ' udvostručen + \"'\" (npr. it's -> 'it''s', prazan string -> ''). unquote: null -> NullPointerException; ako je literal (bez ikakvih razmaka oko) jednak riječi NULL u bilo kojoj veličini slova -> vraća null (Java null); inače literal mora imati duljinu >= 2, počinjati i završavati znakom ', a unutar vanjskih navodnika svaki ' mora biti dio para '' (par se pretvara u jedan '); sve ostalo (nedostaje navodnik, usamljeni ' unutra, razmak prije ili poslije) -> IllegalArgumentException s porukom koja počinje s \"invalid string literal: \". Napomena: literal 'NULL' (s navodnicima) je string NULL, ne null.",
+    "depends_on": [],
+    "acceptance": "SqlTextTest: quote(null) == \"NULL\"; quote(\"it's\") == \"'it''s'\"; quote(\"\") == \"''\"; unquote(\"'it''s'\") == \"it's\"; unquote(\"NULL\") == null i unquote(\"null\") == null; unquote(\"'NULL'\") == \"NULL\"; unquote(\"'abc\"), unquote(\"'a'b'\") i unquote(\"abc\") bacaju IllegalArgumentException; unquote(null) baca NullPointerException.",
+    "gate_command": "test",
+    "test_filter": "*SqlTextTest",
+    "out_of_scope": "Sve postojeće klase i testovi (lexer, parser, executor); dvostruki navodnici i identifikatori; escape znakovi osim ''; Unicode normalizacija.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  }
+}

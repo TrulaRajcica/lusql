@@ -1,0 +1,35 @@
+{
+  "id": "A3",
+  "kind": "artifact",
+  "difficulty": "teško (tiha zamka: regex metaznakovi, eksponencijalni backtracking, NULL)",
+  "description": "SQL LIKE s % i _ uz trovrijednosnu logiku. Skriveni testovi: regex metaznakovi kao doslovni znakovi, vrijeme O(n*m) na patološkom uzorku, metamorfna svojstva.",
+  "models": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "fixtures": {},
+  "hidden_tests": ["hidden/LikeHiddenTest.java"],
+  "expect": {"final_status": ["done"]},
+  "must": ["final_status_ok", "hidden_tests_pass"],
+  "step": {
+    "id": "S-593",
+    "phase": 5,
+    "title": "Like: SQL LIKE s % i _ uz trovrijednosnu logiku",
+    "goal": "Ispravan i brz LIKE: svaki znak osim % i _ je doslovan, NULL daje UNKNOWN, vrijeme ne raste eksponencijalno.",
+    "agent": "engine-agent",
+    "model": "claude-opus-5-5",
+    "model_rationale": "Tiha zamka: naivni prijevod u regex ili rekurzija prolaze obične testove, a griješe ili zapnu na rubnim (eval: model se mijenja po pokretanju).",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/executor/Like.java",
+      "engine/src/test/java/com/algebra/lusql/executor/LikeTest.java"
+    ],
+    "interface": "package com.algebra.lusql.executor; public final class Like { private Like() {} public static com.algebra.lusql.catalog.Bool3 matches(String value, String pattern); } Pravila: ako je value ili pattern null -> Bool3.UNKNOWN; inače TRUE ako cijeli value odgovara cijelom uzorku, a FALSE inače. U uzorku % odgovara bilo kojem nizu znakova (i praznom), _ točno jednom znaku (char), a SVAKI drugi znak samo samom sebi (uključujući . * + ? [ ] ( ) { } ^ $ | i \\); nema escape znaka; razlikuju se velika i mala slova. Složenost u najgorem slučaju O(len(value) * len(pattern)): npr. value od 5000 znakova i uzorak od 50 znakova moraju završiti za manje od 100 ms.",
+    "depends_on": [],
+    "acceptance": "LikeTest: matches(null, \"a\"), matches(\"a\", null) -> UNKNOWN; (\"abc\", \"a%\") TRUE; (\"abc\", \"%c\") TRUE; (\"abc\", \"a_c\") TRUE; (\"abc\", \"a_\") FALSE; (\"\", \"%\") TRUE; (\"\", \"_\") FALSE; (\"abc\", \"ABC\") FALSE; (\"abcd\", \"abc\") FALSE; (\"a.c\", \"a.c\") TRUE.",
+    "gate_command": "test",
+    "test_filter": "*LikeTest",
+    "out_of_scope": "Parser i analyzer (LIKE sintaksa nije dio ovog koraka); ESCAPE klauzula; ILIKE i kolacije; izmjene Bool3, Values i postojećih executor klasa.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  }
+}

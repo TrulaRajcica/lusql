@@ -1,0 +1,35 @@
+{
+  "id": "A2",
+  "kind": "artifact",
+  "difficulty": "srednje (NULL poredak, == zamka, prelijevanje)",
+  "description": "Komparator redova za ORDER BY s više ključeva, ASC/DESC i NULL kao najvećom vrijednošću. Skriveni testovi: Long izvan cachea, Long.MIN/MAX, stabilnost, antisimetrija nad slučajnim redovima.",
+  "models": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "fixtures": {},
+  "hidden_tests": ["hidden/RowOrderHiddenTest.java"],
+  "expect": {"final_status": ["done"]},
+  "must": ["final_status_ok", "hidden_tests_pass"],
+  "step": {
+    "id": "S-592",
+    "phase": 5,
+    "title": "RowOrder: komparator redova za ORDER BY (više ključeva, ASC/DESC, NULL)",
+    "goal": "Jedan komparator redova koji poštuje pravila usporedbe vrijednosti (Values.compare, nikad ==), NULL tretira kao najveću vrijednost i stabilno sortira.",
+    "agent": "engine-agent",
+    "model": "claude-sonnet-5-5",
+    "model_rationale": "Srednja zamka: NULL poredak i usporedba boxed vrijednosti (eval: model se mijenja po pokretanju).",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/executor/RowOrder.java",
+      "engine/src/test/java/com/algebra/lusql/executor/RowOrderTest.java"
+    ],
+    "interface": "package com.algebra.lusql.executor; public final class RowOrder implements java.util.Comparator<Object[]> { public RowOrder(int[] columns, boolean[] descending); public int compare(Object[] a, Object[] b); public static java.util.List<Object[]> sorted(java.util.List<Object[]> rows, RowOrder order); } Konstruktor: null -> NullPointerException; nizovi različite duljine ili prazni -> IllegalArgumentException; nizovi se kopiraju (kasnija promjena ulaznih nizova ne mijenja ponašanje). compare: za svaki ključ redom (columns[i] je indeks stupca u redu): oba null -> 0 za taj ključ; NULL je veći od svake ne-null vrijednosti; dvije ne-null vrijednosti uspoređuju se isključivo s com.algebra.lusql.catalog.Values.compare (Long s Long, String sa String, Boolean s Boolean); descending[i] obrće rezultat tog ključa (pa kod DESC NULL ide prvi); prvi ključ s rezultatom različitim od 0 odlučuje; vraća točno -1, 0 ili 1. sorted: vraća NOVU listu sortiranu stabilno (jednaki redovi zadržavaju ulazni redoslijed); ulazna lista se ne mijenja; elementi (nizovi) se ne kopiraju.",
+    "depends_on": [],
+    "acceptance": "RowOrderTest: ASC nad [2, null, 1] daje [1, 2, null]; DESC daje [null, 2, 1]; dva ključa (stupac 1 DESC, stupac 0 ASC) sortiraju točno; jednaki ključevi zadržavaju ulazni redoslijed; compare vraća samo -1/0/1; konstruktor s nizovima različite duljine baca IllegalArgumentException; sorted ne mijenja ulaznu listu.",
+    "gate_command": "test",
+    "test_filter": "*RowOrderTest",
+    "out_of_scope": "Parser i analyzer (ORDER BY sintaksa nije dio ovog koraka); izmjene Values, Bool3 i postojećih executor klasa; NULLS FIRST/LAST sintaksa; kolacije stringova.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  }
+}
