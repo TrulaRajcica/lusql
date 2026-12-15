@@ -10,11 +10,12 @@ import com.algebra.lusql.parser.IsNullExpr;
 import com.algebra.lusql.parser.Literal;
 import com.algebra.lusql.parser.NotExpr;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
- * Veže AST izraz na shemu jedne tablice: stupci se razrješavaju na poziciju, a tipovi se
- * provjeravaju statički. Lijevi operand se veže i provjerava potpuno prije desnog; prva
- * greška pobjeđuje. Ne mijenja Catalog ni shemu.
+ * Veže AST izraz na shemu jedne tablice ili na Scope više izvora: stupci se razrješavaju na
+ * poziciju, a tipovi se provjeravaju statički. Lijevi operand se veže i provjerava potpuno prije
+ * desnog; prva greška pobjeđuje. Ne mijenja Catalog ni shemu.
  */
 public final class ExpressionBinder {
 
@@ -24,13 +25,7 @@ public final class ExpressionBinder {
     public static BoundExpr bind(Expr expr, TableSchema schema) {
         Objects.requireNonNull(expr, "expr");
         Objects.requireNonNull(schema, "schema");
-        return switch (expr) {
-            case ColumnRef c -> bindColumn(c, schema);
-            case Literal l -> l.type() == null ? BoundLiteral.NULL : new BoundLiteral(l.value(), l.type());
-            case BinaryExpr b -> bindBinary(b, schema);
-            case NotExpr n -> new BoundNot(requireBoolean(bind(n.operand(), schema)));
-            case IsNullExpr i -> new BoundIsNull(bind(i.operand(), schema), i.negated());
-        };
+        return bindWith(expr, c -> bindColumn(c, schema));
     }
 
     /** null -> null (nema WHERE); inače vezani izraz čiji je tip BOOLEAN ili null. */
@@ -39,6 +34,31 @@ public final class ExpressionBinder {
             return null;
         }
         return requireBoolean(bind(expr, schema));
+    }
+
+    /** Kao bind(Expr, TableSchema), ali stupci se razrješavaju kroz Scope (kvalificirana imena dopuštena). */
+    public static BoundExpr bind(Expr expr, Scope scope) {
+        Objects.requireNonNull(expr, "expr");
+        Objects.requireNonNull(scope, "scope");
+        return bindWith(expr, scope::resolve);
+    }
+
+    /** null -> null; inače vezani izraz nad Scopeom čiji je tip BOOLEAN ili null. */
+    public static BoundExpr bindPredicate(Expr expr, Scope scope) {
+        if (expr == null) {
+            return null;
+        }
+        return requireBoolean(bind(expr, scope));
+    }
+
+    private static BoundExpr bindWith(Expr expr, Function<ColumnRef, BoundExpr> columns) {
+        return switch (expr) {
+            case ColumnRef c -> columns.apply(c);
+            case Literal l -> l.type() == null ? BoundLiteral.NULL : new BoundLiteral(l.value(), l.type());
+            case BinaryExpr b -> bindBinary(b, columns);
+            case NotExpr n -> new BoundNot(requireBoolean(bindWith(n.operand(), columns)));
+            case IsNullExpr i -> new BoundIsNull(bindWith(i.operand(), columns), i.negated());
+        };
     }
 
     private static BoundExpr bindColumn(ColumnRef c, TableSchema schema) {
@@ -53,10 +73,10 @@ public final class ExpressionBinder {
         return new BoundColumn(0, idx, schema.columns().get(idx).type());
     }
 
-    private static BoundExpr bindBinary(BinaryExpr b, TableSchema schema) {
+    private static BoundExpr bindBinary(BinaryExpr b, Function<ColumnRef, BoundExpr> columns) {
         if (b.op().isComparison()) {
-            BoundExpr left = bind(b.left(), schema);
-            BoundExpr right = bind(b.right(), schema);
+            BoundExpr left = bindWith(b.left(), columns);
+            BoundExpr right = bindWith(b.right(), columns);
             Type lt = left.type();
             Type rt = right.type();
             if (lt != null && rt != null && !Values.compatible(lt, rt)) {
@@ -65,8 +85,8 @@ public final class ExpressionBinder {
             }
             return new BoundComparison(b.op(), left, right);
         }
-        BoundExpr left = requireBoolean(bind(b.left(), schema));
-        BoundExpr right = requireBoolean(bind(b.right(), schema));
+        BoundExpr left = requireBoolean(bindWith(b.left(), columns));
+        BoundExpr right = requireBoolean(bindWith(b.right(), columns));
         return new BoundLogical(b.op(), left, right);
     }
 

@@ -518,3 +518,89 @@ Napomene (NISKA/INFO):
 - **cijena:** $0.2586
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 5. Trošak koraka faze $2.4198; sub-agenti izvan koraka: reviewer $0.2586; ukupno projekt $15.8422.
+
+## PLAN — Plan v7 odobren   (2026-12-15 13:35 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $2.8469
+- **run:** —
+- **bilješke:** Koraci za fazu 5 (joinovi): S-501–S-505; S-501 uključuje odobrene izmjene LexerTest/MalformedInputParserTest. Koraka u aktivnoj fazi 5: 5. Sub-agenti izvan koraka: planner $2.8469.
+
+## S-501 — Parser: JOIN ... ON, aliasi tablica i kvalificirana imena t.c   (2026-12-15 13:40 UTC)
+- **ishod:** PASS
+- **agent / model:** parser-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/lexer/TokenType.java, engine/src/main/java/com/algebra/lusql/lexer/Lexer.java, engine/src/main/java/com/algebra/lusql/parser/JoinClause.java, engine/src/main/java/com/algebra/lusql/parser/SelectStmt.java, engine/src/main/java/com/algebra/lusql/parser/Parser.java, engine/docs/GRAMMAR.md, engine/src/test/java/com/algebra/lusql/lexer/LexerTest.java, engine/src/test/java/com/algebra/lusql/parser/MalformedInputParserTest.java, engine/src/test/java/com/algebra/lusql/parser/JoinParserTest.java
+- **test:** `./gradlew test --tests *ParserTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.2731
+- **run:** 3758f273-bf6a-4322-89ab-277329281bb8
+- **bilješke:** Lexer ima novi token DOT i 30 ključnih riječi. Parser prihvaća [INNER] JOIN ... ON, aliase tablica bez AS i kvalificirana imena t.c. LEFT/RIGHT/FULL/OUTER/CROSS se odbijaju. GRAMMAR.md je ažuriran i dodan je JoinParserTest. U LexerTest i MalformedInputParserTest promijenjena su samo tri odobrena retka. (tokeni ulaz 18 + cache čitanje 278451 + cache upis 50540, izlaz 11884)
+
+## S-502 — Analyzer: vezanje nad više izvora (Scope), aliasi i odbijanje dvosmislenih stupaca   (2026-12-15 13:43 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/analyzer/BoundJoin.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundSelect.java, engine/src/main/java/com/algebra/lusql/analyzer/BoundColumn.java, engine/src/main/java/com/algebra/lusql/analyzer/Scope.java, engine/src/main/java/com/algebra/lusql/analyzer/ExpressionBinder.java, engine/src/main/java/com/algebra/lusql/analyzer/Analyzer.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/analyzer/JoinBindingTest.java
+- **test:** `./gradlew test --tests *JoinBindingTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.8097
+- **run:** 3758f273-bf6a-4322-89ab-277329281bb8
+- **bilješke:** Analyzer veže SELECT s joinovima preko klase Scope (kanonski offseti, aliasi i kvalificirana imena). Nekvalificirano ime koje postoji u više tablica daje grešku 'ambiguous column'. ON vidi samo tablice do sebe. Dodani su BoundJoin, BoundSelect.joins/tables() i preopterećenja ExpressionBindera sa Scopeom. Executor privremeno odbija joinove. Dodan je JoinBindingTest s točkama 1–13. (tokeni ulaz 38 + cache čitanje 716841 + cache upis 56656, izlaz 19146)
+
+## S-503 — Executor: NestedLoopJoin (inner join) i izvršavanje SELECT-a s joinom   (2026-12-15 13:45 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/executor/NestedLoopJoin.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/executor/ExecutorJoinTest.java
+- **test:** `./gradlew test --tests *ExecutorJoinTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.1630
+- **run:** 3758f273-bf6a-4322-89ab-277329281bb8
+- **bilješke:** Dodan je NestedLoopJoin (inner join, streama, desno dijete se ponovno otvara za svaki lijevi red, ON prolazi samo na točno TRUE). Executor.select gradi lijevo-duboko stablo joinova u FROM redoslijedu. Dodan je ExecutorJoinTest sa slučajevima 1–11. (tokeni ulaz 18 + cache čitanje 185111 + cache upis 28747, izlaz 7258)
+
+## S-504 — Planner: N-way join s jednostavnim heurističkim redoslijedom (veća tablica vani, manja unutra)   (2026-12-15 13:48 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/planner/BoundExprs.java, engine/src/main/java/com/algebra/lusql/planner/Planner.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/planner/JoinPlannerTest.java
+- **test:** `./gradlew test --tests *JoinPlannerTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.8026
+- **run:** 3758f273-bf6a-4322-89ab-277329281bb8
+- **bilješke:** Dodani su BoundExprs (conjuncts, sources, remap, and) i Planner. Redoslijed joinova: najveća tablica vani, zatim najveća povezana, a izjednačenje ide manjem indeksu. Svaki ON konjunkt primjenjuje se točno jednom, čim su njegove tablice spojene. Prije WHERE redovi se vraćaju u kanonski raspored. Executor svaki SELECT gradi kroz planner.plan. Dodan je JoinPlannerTest sa slučajevima 1–10. (tokeni ulaz 34 + cache čitanje 683771 + cache upis 56179, izlaz 19241)
+
+## S-505 — Golden skripta join_tier.sql -> join_tier.out (joinovi i multi-joinovi kroz script mode)   (2026-12-15 13:50 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/sql/join_tier.sql, engine/src/test/sql/join_tier.out, engine/src/test/java/com/algebra/lusql/JoinTierGoldenTest.java
+- **test:** `./gradlew test --tests *JoinTierGoldenTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (1.1s)
+- **pokušaji:** 1
+- **cijena:** $0.3341
+- **run:** 3758f273-bf6a-4322-89ab-277329281bb8
+- **bilješke:** Dodani su golden skripta join_tier.sql (fikstura §12, 10 upita s jednim joinom, 7 upita s više joinova i 3 greške), ručno izveden join_tier.out i JoinTierGoldenTest, koji uspoređuje izlaz nakon normalizacije redoslijeda redova. Golden je prošao iz prvog pokretanja. (tokeni ulaz 30 + cache čitanje 525004 + cache upis 49891, izlaz 15684)
+
+## INFO — Recenzija faze 5: OK   (2026-12-15 13:51 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Bez nalaza. Provjereno:
+- Od postojećih testova promijenjene su samo tri odobrene linije u LexerTest i MalformedInputParserTest. Nema @Disabled ni slabljenja testova.
+- Scope odbija dvosmislena imena ('ambiguous column') i nikad ne veže na prvi pogodak. ON vidi samo prefiks izvora.
+- NestedLoopJoin ne materijalizira redove i za svaki lijevi red ponovno otvara desno dijete. Red prolazi samo kad je ON točno TRUE.
+- Planner koristi svaki konjunkt točno jednom, vraća kanonski raspored kroz Project(columnMap) i ne premješta WHERE.
+- join_tier.out je ručno provjeren za 20 SELECT-ova: Zoe s NULL gradom nikad ne spaja, Ada ima 2 reda.
+Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak; njihova ispravnost oslanja se na zeleni suite.
+
+## FAZA 5 — Faza zelena i zatvorena   (2026-12-15 13:52 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (0.5s)
+- **pokušaji:** 0
+- **cijena:** $0.1978
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 6. Trošak koraka faze $2.3825; sub-agenti izvan koraka: reviewer $0.1978; ukupno projekt $21.2695.

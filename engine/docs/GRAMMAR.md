@@ -14,7 +14,9 @@ je izvan podskupa i parser to odbija greškom `ParseException`.
 - **Ključne riječi.** Ključne riječi su case-insensitive: `select`, `Select` i `SELECT` su isti token.
   Točan popis rezerviranih riječi (`Lexer.KEYWORDS`, uz literale TRUE i FALSE):
   SELECT, FROM, WHERE, INSERT, INTO, VALUES, UPDATE, SET, DELETE, CREATE, TABLE, DROP, ALTER, ADD, COLUMN,
-  IF, EXISTS, AND, OR, NOT, IS, NULL, TRUE, FALSE.
+  IF, EXISTS, AND, OR, NOT, IS, NULL, JOIN, ON, INNER, LEFT, RIGHT, FULL, OUTER, CROSS, TRUE, FALSE.
+  LEFT, RIGHT, FULL, OUTER i CROSS su rezervirani samo da ne bi tiho postali alias tablice; parser ih nigdje
+  ne prihvaća.
 - **Nerezervirane riječi.** Imena tipova INTEGER, BIGINT, TEXT, VARCHAR i BOOLEAN nisu rezervirana, kao ni
   riječi ORDER i COUNT. Mogu biti imena tablica i stupaca. Tip se u parseru prepoznaje po tekstu identifikatora
   na mjestu tipa.
@@ -25,13 +27,13 @@ je izvan podskupa i parser to odbija greškom `ParseException`.
 - **Stringovi.** Oblik je `'...'`. Dva uzastopna apostrofa `''` unutar stringa znače jedan apostrof, pa je
   `'it''s'` tekst `it's`. String smije sadržavati i novi redak. Nezatvoren string je greška na poziciji
   početnog apostrofa.
-- **Operatori i interpunkcija.** `=`, `<>`, `<`, `<=`, `>`, `>=`, `(`, `)`, `,`, `;`, `*`. Operatori se
+- **Operatori i interpunkcija.** `=`, `<>`, `<`, `<=`, `>`, `>=`, `(`, `)`, `,`, `;`, `*`, `.`. Operatori se
   prepoznaju po najdužem podudaranju: `<=`, `<>` i `>=` imaju prednost pred `<` i `>`. Zapis `< >` s razmakom
   su dva tokena.
 - **Pozicije.** Redak i stupac počinju od 1. Stupac se povećava za jedan za svaki znak, uključujući `\r` i tab.
   Novi redak povećava redak i postavlja stupac na 1. Pozicija greške je prvi znak tokena.
 - **Leksičke greške.** Svaki znak koji nije dio gore navedenog daje grešku `unexpected character: 'X'`. To
-  uključuje `@`, `!` (sam, bez `=`), `+`, `.`, `"` i `-` koji nije odmah ispred znamenke. Ostale leksičke
+  uključuje `@`, `!` (sam, bez `=`), `+`, `"` i `-` koji nije odmah ispred znamenke. Ostale leksičke
   greške su `unterminated string literal`, `invalid number: <tekst>` i `integer literal out of range: <tekst>`.
 
 ## Naredbe
@@ -48,7 +50,10 @@ columnDef    := ident typeName [ NOT NULL ]
 dropTable    := DROP TABLE [ IF EXISTS ] ident
 alterTable   := ALTER TABLE ident ADD COLUMN columnDef
 
-select       := SELECT ( '*' | ident { ',' ident } ) FROM ident [ WHERE expr ]
+select       := SELECT ( '*' | colRef { ',' colRef } ) FROM tableRef { join } [ WHERE expr ]
+colRef       := ident [ '.' ident ]
+tableRef     := ident [ ident ]
+join         := [ INNER ] JOIN tableRef ON expr
 insert       := INSERT INTO ident [ '(' ident { ',' ident } ')' ]
                 VALUES valueRow { ',' valueRow }
 valueRow     := '(' literal { ',' literal } ')'
@@ -67,7 +72,9 @@ typeName     := IDENTIFIER          (vidi odjeljak Tipovi)
   (`'a;b'`) ne razdvaja naredbe, jer se niz dijeli nad tokenima, a ne nad tekstom.
 - **Dispatch.** Naredba počinje ključnom riječi CREATE, DROP, ALTER, SELECT, INSERT, UPDATE ili DELETE. Bilo
   što drugo je greška `expected statement but found <x>`.
-- **SELECT** čita jednu tablicu. Nema aliasa, `JOIN`-a ni kvalificiranih imena.
+- **SELECT** čita glavnu tablicu i niz `[INNER] JOIN ... ON` klauzula. Alias tablice piše se bez `AS`, a samo
+  token IDENTIFIER može biti alias (ključne riječi nikad). Stupci se mogu kvalificirati s `t.c`, u projekciji
+  i u izrazima (`WHERE` i `ON`). Što je dopušteno i je li ime dvosmisleno odlučuje analyzer.
 - **Parser ne provjerava** postojanje tablica i stupaca, broj vrijednosti u `VALUES`, tipove vrijednosti ni
   duplikate stupaca. To radi analyzer (faza 4).
 
@@ -84,7 +91,7 @@ isExpr    := cmpExpr [ IS [ NOT ] NULL ]
 cmpExpr   := primary [ cmpOp primary ]
 cmpOp     := '=' | '<>' | '<' | '<=' | '>' | '>='
 primary   := INTEGER_LITERAL | STRING_LITERAL | BOOLEAN_LITERAL | NULL
-           | IDENTIFIER | '(' expr ')'
+           | IDENTIFIER [ '.' IDENTIFIER ] | '(' expr ')'
 ```
 
 Tablica precedencije, od najslabijeg prema najjačem vezanju:
@@ -154,7 +161,8 @@ Parserske greške (`<x>` je `end of input` na kraju ulaza, `'tekst'` za string, 
 - `expected statement but found <x>`
 - `expected end of input but found <x>`
 - `expected ; but found <x>`
-- `expected <KEYWORD> but found <x>` (npr. `expected TABLE but found t`, `expected EXISTS but found t`)
+- `expected <KEYWORD> but found <x>` (npr. `expected TABLE but found t`, `expected ON but found <x>`,
+  `expected JOIN but found <x>`)
 - `expected identifier but found <x>`
 - `expected type name but found <x>`
 - `unknown type: <ime>`
@@ -182,13 +190,14 @@ select * from users;
 SELECT name, age FROM users WHERE age >= 30 AND NOT active IS NULL;
 UPDATE users SET age = 31, active = FALSE WHERE id = 1 OR name = 'Ada';
 DELETE FROM users WHERE age IS NOT NULL AND age < 18;
+SELECT u.name, c.name FROM users u JOIN cities c ON u.city_id = c.id INNER JOIN orders o ON o.user_id = u.id WHERE u.age > 20;
 ```
 
 ## Izvan opsega
 
 Sljedeće nije u podskupu. Parser to odbija s greškom `ParseException`:
 
-- `JOIN` i `ON`, aliasi i kvalificirana imena `t.c`: faza 5.
+- `LEFT`/`RIGHT`/`FULL OUTER JOIN`, `CROSS JOIN`, `USING`, `AS` za alias, `t.*` i `FROM` lista sa zarezom.
 - `CREATE INDEX` i naredba `.plan`: faza 6.
 - `ORDER BY`, `GROUP BY`, agregati (`COUNT`, `SUM`, ...), `DISTINCT`, `LIMIT`, podupiti.
 - Aritmetika (`+`, `-` između izraza, `*` kao množenje), `!=`, `BETWEEN`, `IN`, `LIKE`.
@@ -200,7 +209,7 @@ Sljedeće nije u podskupu. Parser to odbija s greškom `ParseException`:
 Sljedeći primjeri su izvan podskupa. Svaki neprazni redak je jedna naredba koju parser mora odbiti:
 
 ```sql-invalid
-SELECT * FROM a JOIN b ON a.x = b.y;
+SELECT * FROM a JOIN b;
 SELECT * FROM users ORDER BY age;
 SELECT a FROM t GROUP BY a;
 SELECT COUNT(*) FROM t;
@@ -212,7 +221,7 @@ SELECT a FROM t WHERE a BETWEEN 1 AND 2;
 SELECT a FROM t WHERE a IN (1, 2);
 SELECT a FROM t WHERE a LIKE 'x%';
 SELECT * FROM (SELECT * FROM t);
-SELECT u.name FROM users u;
+SELECT * FROM a LEFT JOIN b ON a.x = b.y;
 SELECT "name" FROM users;
 SELECT * FROM t WHERE a = 1.5;
 CREATE INDEX idx ON t (a);

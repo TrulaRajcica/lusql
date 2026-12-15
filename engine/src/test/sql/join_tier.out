@@ -1,0 +1,92 @@
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+(3 rows)
+name | name
+-----+-------
+Ada  | Zagreb
+Cy   | Split
+(2 rows)
+id | name | age  | city_id | id | name
+---+------+------+---------+----+-------
+1  | Ada  | 30   | 10      | 10 | Zagreb
+2  | Ben  | NULL | 10      | 10 | Zagreb
+3  | Cy   | 40   | 20      | 20 | Split
+(3 rows)
+name | name
+-----+-----
+(0 rows)
+name
+------
+Zagreb
+Zagreb
+Split
+(3 rows)
+name | name
+-----+-----
+Ada  | Ada
+Ada  | Ben
+Ben  | Ada
+Ben  | Ben
+Cy   | Cy
+(5 rows)
+error: ambiguous column: name
+name | name
+-----+-----
+(0 rows)
+name | name
+-----+-----
+(0 rows)
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+(3 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+Ada  | Zagreb | 20
+Cy   | Split  | 99
+(3 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+Ada  | Zagreb | 20
+Cy   | Split  | 99
+(3 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+Ada  | Zagreb | 20
+Cy   | Split  | 99
+(3 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+Ada  | Zagreb | 20
+Cy   | Split  | 99
+(3 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+(1 row)
+name | total
+-----+------
+(0 rows)
+name | id
+-----+---
+Ada  | 1
+Ada  | 2
+(2 rows)
+error: no such table or alias: x
+error: duplicate table alias: u
+error: parse error at line 1, column 23: expected end of input but found LEFT

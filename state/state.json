@@ -1,9 +1,9 @@
 {
   "current_step": null,
-  "overhead_counted_until": "2026-12-14T17:14:12.819+00:00",
-  "phase": 5,
+  "overhead_counted_until": "2026-12-15T13:51:02.257+00:00",
+  "phase": 6,
   "phase_status": "planning",
-  "reason": "faza 4 zatvorena",
+  "reason": "faza 5 zatvorena",
   "steps": {
     "S-001": {
       "attempts": 1,
@@ -236,10 +236,50 @@
       "model": "claude-sonnet-5-5",
       "started_at": "2026-12-14T17:11:00+00:00",
       "status": "done"
+    },
+    "S-501": {
+      "attempts": 1,
+      "id": "S-501",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-15T13:38:54+00:00",
+      "status": "done"
+    },
+    "S-502": {
+      "attempts": 1,
+      "id": "S-502",
+      "last_error": null,
+      "model": "claude-opus-5-5",
+      "started_at": "2026-12-15T13:40:42+00:00",
+      "status": "done"
+    },
+    "S-503": {
+      "attempts": 1,
+      "id": "S-503",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-15T13:43:58+00:00",
+      "status": "done"
+    },
+    "S-504": {
+      "attempts": 1,
+      "id": "S-504",
+      "last_error": null,
+      "model": "claude-opus-5-5",
+      "started_at": "2026-12-15T13:45:04+00:00",
+      "status": "done"
+    },
+    "S-505": {
+      "attempts": 1,
+      "id": "S-505",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-15T13:48:08+00:00",
+      "status": "done"
     }
   },
-  "total_cost_usd": 15.842231999999996,
-  "updated_at": "2026-12-14T17:14:30+00:00",
+  "total_cost_usd": 21.269480999999995,
+  "updated_at": "2026-12-15T13:52:02+00:00",
   "updated_by": "claude-code",
-  "version": 70
+  "version": 82
 }

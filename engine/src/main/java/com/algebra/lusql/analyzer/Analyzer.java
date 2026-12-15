@@ -13,6 +13,7 @@ import com.algebra.lusql.parser.CreateTableStmt;
 import com.algebra.lusql.parser.DeleteStmt;
 import com.algebra.lusql.parser.DropTableStmt;
 import com.algebra.lusql.parser.InsertStmt;
+import com.algebra.lusql.parser.JoinClause;
 import com.algebra.lusql.parser.Literal;
 import com.algebra.lusql.parser.SelectStmt;
 import com.algebra.lusql.parser.Statement;
@@ -175,28 +176,59 @@ public final class Analyzer {
         return new BoundDelete(s.table(), where);
     }
 
+    /**
+     * Redoslijed: (1) sve tablice (FROM pa JOIN-ovi) moraju postojati; (2) Scope nad svim
+     * izvorima; (3) ON i-tog JOIN-a nad scope.prefix(i + 1) - kasniji izvori nisu vidljivi;
+     * (4) projekcija nad punim scopeom; (5) WHERE nad punim scopeom.
+     */
     private BoundStatement analyzeSelect(SelectStmt s) {
-        TableSchema schema = table(s.table());
+        // (1) tablice
+        List<TableSchema> schemas = new ArrayList<>(1 + s.joins().size());
+        List<String> qualifiers = new ArrayList<>(1 + s.joins().size());
+        schemas.add(table(s.table()));
+        qualifiers.add(s.alias() != null ? s.alias() : s.table());
+        for (JoinClause j : s.joins()) {
+            schemas.add(table(j.table()));
+            qualifiers.add(j.alias() != null ? j.alias() : j.table());
+        }
+
+        // (2) scope
+        Scope scope = new Scope(schemas, qualifiers);
+
+        // (3) ON predikati
+        List<BoundJoin> joins = new ArrayList<>(s.joins().size());
+        for (int i = 1; i <= s.joins().size(); i++) {
+            JoinClause j = s.joins().get(i - 1);
+            BoundExpr on = ExpressionBinder.bindPredicate(j.on(), scope.prefix(i + 1));
+            joins.add(new BoundJoin(j.table(), on));
+        }
+
+        // (4) projekcija
         int[] projection;
         List<String> names;
         if (s.selectAll()) {
-            projection = new int[schema.arity()];
+            projection = new int[scope.width()];
             for (int i = 0; i < projection.length; i++) {
                 projection[i] = i;
             }
-            names = schema.columnNames();
+            names = new ArrayList<>(projection.length);
+            for (TableSchema schema : schemas) {
+                names.addAll(schema.columnNames());
+            }
         } else {
             projection = new int[s.columns().size()];
             names = new ArrayList<>(projection.length);
             for (int i = 0; i < projection.length; i++) {
                 ColumnRef ref = s.columns().get(i);
-                BoundColumn col = (BoundColumn) ExpressionBinder.bind(ref, schema);
+                BoundColumn col = scope.resolve(ref);
                 projection[i] = col.columnIndex();
-                names.add(schema.columns().get(col.columnIndex()).name());
+                names.add(ref.name());
             }
         }
-        BoundExpr where = ExpressionBinder.bindPredicate(s.where(), schema);
-        return new BoundSelect(s.table(), projection, names, where);
+
+        // (5) WHERE
+        BoundExpr where = ExpressionBinder.bindPredicate(s.where(), scope);
+        return new BoundSelect(s.table(), joins, projection, names, where);
     }
 
     /** NULL u non-nullable stupac, zatim kompatibilnost tipa non-null literala. */

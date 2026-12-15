@@ -47,9 +47,9 @@ class MalformedInputParserTest {
     void outsideSubset() {
         String[] sqls = {
             "SELECT * FROM users ORDER BY age",
-            "SELECT * FROM a JOIN b ON a.x = b.y",
+            "SELECT * FROM a JOIN b",
             "SELECT COUNT(*) FROM t",
-            "SELECT u.name FROM users u",
+            "SELECT * FROM a LEFT JOIN b ON a.x = b.y",
             "CREATE INDEX i ON t(a)",
             "SELECT * FROM t WHERE a != 1",
             "SELECT * FROM t WHERE a = 1 + 2",

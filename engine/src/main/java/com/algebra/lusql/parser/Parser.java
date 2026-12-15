@@ -126,15 +126,40 @@ public final class Parser {
             if (!check(TokenType.IDENTIFIER)) {
                 throw error("column name or *");
             }
-            cols.add(new ColumnRef(null, advance().text()));
+            cols.add(parseColRef());
             while (accept(TokenType.COMMA)) {
-                cols.add(new ColumnRef(null, parseIdent()));
+                cols.add(parseColRef());
             }
         }
         expectKeyword("FROM");
         String table = parseIdent();
+        String alias = parseOptionalAlias();
+        List<JoinClause> joins = new ArrayList<>();
+        while (checkKeyword("JOIN") || checkKeyword("INNER")) {
+            if (acceptKeyword("INNER")) {
+                expectKeyword("JOIN");
+            } else {
+                advance();
+            }
+            String jt = parseIdent();
+            String ja = parseOptionalAlias();
+            expectKeyword("ON");
+            joins.add(new JoinClause(jt, ja, parseExpression(BP_NONE)));
+        }
         Expr where = parseOptionalWhere();
-        return new SelectStmt(all, all ? List.of() : cols, table, where);
+        return new SelectStmt(all, all ? List.of() : cols, table, alias, joins, where);
+    }
+
+    private String parseOptionalAlias() {
+        return check(TokenType.IDENTIFIER) ? advance().text() : null;
+    }
+
+    private ColumnRef parseColRef() {
+        String first = parseIdent();
+        if (accept(TokenType.DOT)) {
+            return new ColumnRef(first, parseIdent());
+        }
+        return new ColumnRef(null, first);
     }
 
     private Statement parseInsert() {
@@ -465,6 +490,9 @@ public final class Parser {
             }
             case IDENTIFIER -> {
                 advance();
+                if (accept(TokenType.DOT)) {
+                    return new ColumnRef(t.text(), parseIdent());
+                }
                 return new ColumnRef(null, t.text());
             }
             case LPAREN -> {

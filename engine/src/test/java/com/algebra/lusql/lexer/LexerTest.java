@@ -135,7 +135,7 @@ class LexerTest {
         assertEquals(1, e.column());
 
         assertEquals("unexpected character: '-'", fail("a - 1").reason());
-        assertEquals("unexpected character: '.'", fail("t.c").reason());
+        assertEquals("unexpected character: '#'", fail("t#c").reason());
     }
 
     @Test
@@ -150,7 +150,7 @@ class LexerTest {
     void immutability() {
         List<Token> t = Lexer.tokenize("a");
         assertThrows(UnsupportedOperationException.class, () -> t.add(t.get(0)));
-        assertEquals(22, Lexer.KEYWORDS.size());
+        assertEquals(30, Lexer.KEYWORDS.size());
         assertTrue(Lexer.KEYWORDS.contains("SELECT"));
         assertTrue(Lexer.KEYWORDS.contains("NULL"));
         assertFalse(Lexer.KEYWORDS.contains("TRUE"));

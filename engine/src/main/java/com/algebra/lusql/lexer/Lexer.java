@@ -12,7 +12,8 @@ public final class Lexer {
     public static final Set<String> KEYWORDS = Set.of(
             "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "SET",
             "DELETE", "CREATE", "TABLE", "DROP", "ALTER", "ADD", "COLUMN", "IF",
-            "EXISTS", "AND", "OR", "NOT", "IS", "NULL");
+            "EXISTS", "AND", "OR", "NOT", "IS", "NULL",
+            "JOIN", "ON", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS");
 
     private static boolean isDigit(char c) {
         return c >= '0' && c <= '9';
@@ -156,6 +157,7 @@ public final class Lexer {
                 case ',' -> { type = TokenType.COMMA; text = ","; }
                 case ';' -> { type = TokenType.SEMICOLON; text = ";"; }
                 case '*' -> { type = TokenType.STAR; text = "*"; }
+                case '.' -> { type = TokenType.DOT; text = "."; }
                 default -> throw new LexException("unexpected character: '" + c + "'", startLine, startCol);
             }
             out.add(new Token(type, text, startLine, startCol));

@@ -9,6 +9,7 @@ import com.algebra.lusql.analyzer.BoundSelect;
 import com.algebra.lusql.analyzer.BoundStatement;
 import com.algebra.lusql.analyzer.BoundUpdate;
 import com.algebra.lusql.catalog.Catalog;
+import com.algebra.lusql.planner.Planner;
 import com.algebra.lusql.storage.RID;
 import com.algebra.lusql.storage.Row;
 import com.algebra.lusql.storage.StorageEngine;
@@ -22,10 +23,12 @@ public final class Executor {
 
     private final Catalog catalog;
     private final StorageEngine storage;
+    private final Planner planner;
 
     public Executor(Catalog catalog, StorageEngine storage) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.storage = Objects.requireNonNull(storage, "storage");
+        this.planner = new Planner(this.catalog, this.storage);
     }
 
     public Result execute(BoundStatement stmt) {
@@ -59,11 +62,7 @@ public final class Executor {
     }
 
     private Result select(BoundSelect s) {
-        Operator op = new SeqScan(storage, s.table());
-        if (s.where() != null) {
-            op = new Filter(op, s.where());
-        }
-        op = new Project(op, s.projection());
+        Operator op = planner.plan(s);
         List<Object[]> out = new ArrayList<>();
         op.open();
         try {
