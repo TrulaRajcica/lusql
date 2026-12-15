@@ -10,10 +10,22 @@ import java.util.Iterator;
  *   <li>Redovi koji se vraćaju su KOPIJE duljine trenutne arity iz Cataloga; redovi zapisani
  *       prije ALTER ADD COLUMN čitaju nove stupce kao null (NULL-padding).</li>
  *   <li>null element = SQL NULL.</li>
- *   <li>Sve greške su {@link StorageException} s formatima poruka definiranima u toj klasi.</li>
+ *   <li>Sve greške su {@link StorageException} s formatima poruka definiranima u toj klasi;
+ *       iznimka je {@link RowTooLargeException} ("row too large: ...") koju baca pohrana s
+ *       ograničenom veličinom reda (trajna pohrana) za red koji ne stane u stranicu.</li>
  * </ul>
  */
 public interface StorageEngine {
+
+    /**
+     * Provjerava smije li se red zapisati (arity, tip, veličina) BEZ ikakvog zapisa, pa se
+     * višeredne naredbe mogu odbiti prije prvog zapisa. Zadano ne radi ništa (in-memory pohrana
+     * nema ograničenje veličine reda).
+     * @throws StorageException NO_SUCH_TABLE; ARITY_MISMATCH
+     * @throws RowTooLargeException ako red ne stane u stranicu
+     */
+    default void checkRow(String table, Object[] row) {
+    }
 
     /**
      * Otvara pohranu redova za tablicu koja postoji u Catalogu.

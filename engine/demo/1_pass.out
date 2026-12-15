@@ -1,0 +1,48 @@
+OK
+1 row inserted
+OK
+a | b | c
+--+---+-----
+1 | x | NULL
+(1 row)
+error: table already exists: t
+error: parse error at line 1, column 20: unknown type: FOO
+OK
+error: no such table: t
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+id   | name | age  | city_id
+-----+------+------+--------
+1    | Ada  | 30   | 10
+2    | Ben  | NULL | 10
+3    | Cy   | 40   | 20
+1000 | Zoe  | 30   | NULL
+(4 rows)
+name
+----
+(0 rows)
+name
+----
+Ben
+(1 row)
+error: type mismatch: cannot compare INTEGER with TEXT
+1 row updated
+error: type mismatch: column age is INTEGER but value is TEXT
+age
+---
+31
+(1 row)
+1 row deleted
+name
+----
+(0 rows)
+id | name | age  | city_id
+---+------+------+--------
+1  | Ada  | 31   | 10
+2  | Ben  | NULL | 10
+3  | Cy   | 40   | 20
+(3 rows)

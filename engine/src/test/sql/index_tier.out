@@ -15,8 +15,8 @@ Project
 id   | name | age | city_id
 -----+------+-----+--------
 1    | Ada  | 30  | 10
-3    | Cy   | 40  | 20
 1000 | Zoe  | 30  | NULL
+3    | Cy   | 40  | 20
 (3 rows)
 Project
 └─ IndexScan(users, idx_users_age, age >= 30)
@@ -30,8 +30,8 @@ Project
 id   | name | age | city_id
 -----+------+-----+--------
 1    | Ada  | 30  | 10
-3    | Cy   | 40  | 20
 1000 | Zoe  | 30  | NULL
+3    | Cy   | 40  | 20
 (3 rows)
 Project
 └─ IndexScan(users, idx_users_age, age >= 20 AND age <= 40)

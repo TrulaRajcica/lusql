@@ -2,7 +2,6 @@ package com.algebra.lusql.storage.persist;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,9 @@ import java.util.Objects;
  * <p><b>Pinovi:</b> svaki {@link #fetch}/{@link #allocate} prikvači stranicu (pinCount++), a
  * {@link #unpin} je otkvači. Prikvačena stranica se nikad ne izbacuje; ako su sve prikvačene,
  * promašaj baca IllegalStateException bez promjene stanja.
+ *
+ * <p>Neuspjelo čitanje pri promašaju ne mijenja pool ni statistiku; evictions broji samo
+ * izvršena izbacivanja.
  *
  * <p><b>Write-through (odluka faze 7):</b> {@code unpin(page, true)} odmah zapisuje stranicu u
  * datoteku. Zato nijedna stranica u poolu nikad nije prljava, izbacivanje nikad ne piše i ne može
@@ -74,11 +76,21 @@ public final class BufferPool {
             frame.pinCount++;
             return frame.page;
         }
+        // (1) žrtva se samo odabire; ništa se ne mijenja dok čitanje ne uspije
+        PageKey victim = null;
         if (lru.size() >= capacity) {
-            evictOne();
+            victim = findVictim();
         }
+        // (2) iznimka iz čitanja se propušta bez ikakve promjene stanja poola
         byte[] buf = new byte[PageFile.PAGE_SIZE];
         file.read(pageId, buf);
+        // (3) tek sada se izbacivanje stvarno izvršava
+        if (victim != null) {
+            lru.remove(victim);
+            index.remove(victim);
+            evictions++;
+        }
+        // (4)
         misses++;
         Frame frame = new Frame(new Page(file, pageId, buf));
         frame.pinCount = 1;
@@ -129,15 +141,14 @@ public final class BufferPool {
         }
     }
 
-    private void evictOne() {
-        Iterator<Map.Entry<PageKey, Frame>> it = lru.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<PageKey, Frame> e = it.next();
+    /**
+     * Prvi neprikvačeni ključ gledano od LRU kraja, bez uklanjanja (iteracija po entrySet ne
+     * mijenja access-order). Ako su sve stranice prikvačene, baca IllegalStateException.
+     */
+    private PageKey findVictim() {
+        for (Map.Entry<PageKey, Frame> e : lru.entrySet()) {
             if (e.getValue().pinCount == 0) {
-                it.remove();
-                index.remove(e.getKey());
-                evictions++;
-                return;
+                return e.getKey();
             }
         }
         throw new IllegalStateException("buffer pool exhausted: all " + capacity

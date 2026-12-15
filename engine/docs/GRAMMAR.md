@@ -133,6 +133,10 @@ Posljedice:
   (trovrijednosna logika) se računa u fazi 4, a parser ga ne mijenja.
 
 Dubina ugniježđenja izraza (zagrade i `NOT`) ograničena je na `Parser.MAX_EXPRESSION_DEPTH = 200`.
+Ograničenje vrijedi samo za zagrade i `NOT`. Lanci `AND` i `OR` nemaju ograničenje duljine: parser ih obrađuje
+iterativno, u petlji, pa lanac od 20000 uvjeta prolazi (testirano u `LongChainTest`). Ako izraz ipak bude toliko
+duboko da premaši stog, ne ruši proces: script mode i REPL ispisuju `error: statement too complex`, a Java API
+baca `SqlException` s porukom `statement too complex`.
 
 ## Tipovi
 
@@ -260,3 +264,20 @@ UPDATE t SET a = b;
 BEGIN;
 COMMIT;
 ```
+
+## Meta-naredbe
+
+Meta-naredbe nisu SQL. Počinju točkom na početku retka i obrađuje ih CLI (`com.algebra.lusql.cli`), a parser ih
+ne vidi. Nisu dio gramatike iznad, pa se ne pišu u `sql` blokove ovog dokumenta. Meta-naredbe su:
+
+- `.help` ispisuje popis naredbi. Dostupna je samo u REPL-u.
+- `.tables` ispisuje imena tablica, ili `(no tables)` ako ih nema. Dostupna je samo u REPL-u.
+- `.schema <table>` ispisuje definiciju tablice. Bez imena tablice ispisuje `error: usage: .schema <table>`.
+  Dostupna je samo u REPL-u.
+- `.plan <select>` ispisuje plan upita bez izvršavanja. Dostupna je u REPL-u i u script modeu. U script modeu
+  naredba se završava s `;` kao i svaka druga, a bez upita ispisuje `error: usage: .plan <select>`.
+- `.stats` ispisuje statistiku buffer poola. Dostupna je samo u REPL-u.
+- `.exit` izlazi iz REPL-a. Dostupna je samo u REPL-u.
+
+U script modeu meta-naredbe osim `.plan` nisu dostupne: redak poput `.tables;` ulazi u parser kao SQL i daje
+grešku parsera.

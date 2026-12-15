@@ -904,3 +904,183 @@ Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak
 - **cijena:** $0.2797
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 8. Trošak koraka faze $4.7123; sub-agenti izvan koraka: reviewer $0.2797; ukupno projekt $41.3803.
+
+## PLAN — Plan v10 odobren   (2026-12-15 19:30 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $3.0279
+- **run:** —
+- **bilješke:** Koraci faze 8 (Hardening i dokumentacija): S-801..S-808 — dugi AND/OR lanci, redoslijed operacija indeksa, BufferPool read-failure, index_tier.out bajt-identičan (unaprijed odobrena izmjena golden datoteke, samo redoslijed redaka u 2 bloka), adversarial suite, poruke grešaka + ERRORS.md, demo Pass→5 s dva procesa, README + GRAMMAR.md.. Koraka u aktivnoj fazi 8: 8. Sub-agenti izvan koraka: planner $3.0279.
+
+## S-801 — Dugi lanci AND/OR bez StackOverflowErrora: iterativni AstPrinter, binder, evaluator i BoundExprs + zaštitna mreža u Engineu i ScriptRunneru   (2026-12-15 19:36 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/parser/AstPrinter.java, engine/src/main/java/com/algebra/lusql/analyzer/ExpressionBinder.java, engine/src/main/java/com/algebra/lusql/executor/Evaluator.java, engine/src/main/java/com/algebra/lusql/planner/BoundExprs.java, engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/main/java/com/algebra/lusql/cli/ScriptRunner.java, engine/src/test/java/com/algebra/lusql/engine/LongChainTest.java
+- **test:** `./gradlew test --tests *LongChainTest && ./gradlew test` → test: zeleno (1.4s) / test: zeleno (7.3s)
+- **pokušaji:** 1
+- **cijena:** $1.5078
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@0c3352c30f748a45
+- **bilješke:** Lanci AND/OR od 20 000 uvjeta daju točan rezultat kroz Java API, script mode i REPL u niti sa stogom od 512 KB. Lijeva kralježnica se obrađuje iterativno u AstPrinteru, ExpressionBinderu, Evaluatoru i BoundExprs. Engine i ScriptRunner StackOverflowError pretvaraju u "statement too complex". Napomena: provjera (5) koristi 199 zagrada (dubina 200 = MAX) i zagrijavanje klasa prije niti od 128 KB, jer SOE tijekom statičke inicijalizacije zaštitna mreža ne može uhvatiti. (tokeni ulaz 48 + cache čitanje 1695048 + cache upis 103495, izlaz 32556)
+
+## INFO — S-801: ograničenje zaštitne mreže "statement too complex"   (2026-12-15 19:36 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Kad StackOverflowError padne usred statičke inicijalizacije klase (svjež JVM s vrlo malim stogom), klasa ostaje trajno neupotrebljiva (NoClassDefFoundError), a catch u Engineu/ScriptRunneru to ne može spasiti. LongChainTest provjeru (5) zato izvodi nakon zagrijavanja. Iterativni put (lanci AND/OR) to ne pogađa. Za završnu recenziju i README (Ograničenja).
+
+## S-802 — Redoslijed operacija: IndexedStorage.insert/update provjerava ključeve prije zapisa, Executor.createIndex gradi indeks prije promjene Cataloga   (2026-12-15 19:38 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/index/IndexedStorage.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/index/IndexOrderingTest.java
+- **test:** `./gradlew test --tests *IndexOrderingTest && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (5.8s)
+- **pokušaji:** 1
+- **cijena:** $0.6996
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@bf4bb33ff202f400
+- **bilješke:** IndexedStorage.insert/update provjeravaju tipove ključeva indeksa prije zapisa. CREATE INDEX ide redom prepareIndex (izgradnja) -> Catalog -> sink -> commit. Prije popravka su padali testovi (1) insert, (1) update i (2) backfill. Test (3) nije padao na starom kodu jer catalog.createIndex već ide prvi; ostaje kao zaštita novog redoslijeda. Javadoc IndexedStorage je proširen (nije izričito traženo). (tokeni ulaz 36 + cache čitanje 712058 + cache upis 51436, izlaz 14992)
+
+## ODSTUPANJE — S-802: odstupanje od očekivanja testa (3)   (2026-12-15 19:38 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Plan je očekivao da na starom kodu padnu slučajevi (1), (2) i (3). Slučaj (3) (konflikt u Catalogu) nije padao, jer je stari kod catalog.createIndex zvao kao prvi korak. Test ostaje kao regresijska zaštita novog redoslijeda (prepareIndex prije Cataloga). Dodatno je proširen Javadoc IndexedStorage (traženo je samo za Executor).
+
+## S-803 — BufferPool: neuspjelo čitanje s diska ne izbacuje stranicu i ne mijenja statistiku   (2026-12-15 19:40 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/persist/BufferPool.java, engine/src/test/java/com/algebra/lusql/storage/persist/BufferPoolReadFailureTest.java
+- **test:** `./gradlew test --tests *BufferPoolReadFailureTest && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (7.0s)
+- **pokušaji:** 1
+- **cijena:** $0.2964
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@7fbd0aa4309bb956
+- **bilješke:** BufferPool.fetch u grani promašaja najprije bira žrtvu bez uklanjanja (findVictim), zatim čita s diska, a tek nakon uspješnog čitanja izbacuje žrtvu i povećava evictions i misses. Novi test je na starom kodu pao (izgubljen okvir stranice 0), a nakon popravka prolaze 4 testa i cijeli suite. (tokeni ulaz 16 + cache čitanje 183800 + cache upis 27056, izlaz 6215)
+
+## ODLUKA — S-804: izmjena index_tier.out (odobreno uz plan faze 8)   (2026-12-15 19:40 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Čovjek je izmjenu odobrio potvrdom plan_save za fazu 8 (verzija plana 10). Mijenja se samo engine/src/test/sql/index_tier.out, i to samo redoslijed podatkovnih redaka u blokovima 'age >= 30' i 'age BETWEEN 20 AND 40'. Razlog: BTREE IndexScan vraća redove redom ključa. SELECT bez ORDER BY nema definiran redoslijed, a ORDER BY je izvan podskupa, pa se engine ne mijenja. IndexTierGoldenTest ostaje nepromijenjen. Ako se razlika pokaže i izvan ta dva bloka, korak staje.
+
+## S-804 — index_tier.out bajt-identičan izlazu lusql src/test/sql/index_tier.sql (unaprijed odobrena izmjena golden datoteke)   (2026-12-15 19:41 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/sql/index_tier.out, engine/src/test/java/com/algebra/lusql/IndexTierBytesTest.java
+- **test:** `./gradlew test --tests *IndexTier* && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (7.1s)
+- **pokušaji:** 1
+- **cijena:** $0.1204
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@96d40263961a9256
+- **bilješke:** Dodan IndexTierBytesTest (bajt-usporedba bez normalizacije). U index_tier.out je redak Cy premješten iza Zoe u blokovima 'age >= 30' i 'BETWEEN 20 AND 40' (redoslijed ključa BTREE). Ostali bajtovi su isti, a engine, index_tier.sql i IndexTierGoldenTest nisu dirani. Orkestrator je provjerio diff (2+/2-). (tokeni ulaz 18 + cache čitanje 165111 + cache upis 27880, izlaz 3414)
+
+## S-805 — Adversarial suite: prazne tablice, NULL u svim operatorima, koercija tipova i velike vrijednosti (>127), metamorfno bez indeksa, s HASH/BTREE indeksom i nakon reloada   (2026-12-15 19:54 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/test/java/com/algebra/lusql/adversarial/EmptyTableAdversarialTest.java, engine/src/test/java/com/algebra/lusql/adversarial/NullAdversarialTest.java, engine/src/test/java/com/algebra/lusql/adversarial/CoercionAdversarialTest.java, engine/src/test/java/com/algebra/lusql/adversarial/LargeValueAdversarialTest.java
+- **test:** `./gradlew test --tests com.algebra.lusql.adversarial.* && ./gradlew test` → test: zeleno (2.2s) / test: zeleno (8.4s)
+- **pokušaji:** 1
+- **cijena:** $3.5991
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@97f3ba080a369b3d
+- **bilješke:** Adversarial suite: 4 klase, 27 testova (prazne tablice, NULL u svim operatorima i 9 Kleeneovih kombinacija, koercija s 39 točnih poruka, velike vrijednosti). Metamorfno u 5 konfiguracija (bez indeksa, HASH, BTREE, reload, reload s indeksima), uz provjeru planova i izbacivanja iz poola. Engine grešaka nije bilo. Testovi su provjereno osjetljivi: namjerno krivo očekivanje je palo, a zatim je vraćeno. (tokeni ulaz 62 + cache čitanje 3450809 + cache upis 181255, izlaz 100123)
+
+## S-806 — Kvaliteta poruka grešaka: različite, jasne i pozicionirane (adversarial suite poruka) + engine/docs/ERRORS.md   (2026-12-15 19:59 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/docs/ERRORS.md, engine/src/test/java/com/algebra/lusql/adversarial/ErrorMessageAdversarialTest.java
+- **test:** `./gradlew test --tests *ErrorMessageAdversarialTest && ./gradlew test` → test: zeleno (0.8s) / test: zeleno (8.5s)
+- **pokušaji:** 1
+- **cijena:** $0.7756
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@3935a850a390c4fe
+- **bilješke:** Dodani engine/docs/ERRORS.md (6 naslova, predlošci poruka) i ErrorMessageAdversarialTest: više od 70 parova (sql, poruka) s međusobno različitim porukama, pozicije (višeredno, tab, \r, kraj ulaza, komentar), script mode, REPL, CLI i usklađenost s dokumentom. Produkcijski kod nije mijenjan. Prijavljena su 2 nalaza izvan opsega: --data nad običnom datotekom vjerojatno ispisuje ime Java klase, a 'internal error' je možda dostupan preko --data (row too large). (tokeni ulaz 26 + cache čitanje 718816 + cache upis 111019, izlaz 42613)
+
+## ODSTUPANJE — S-806: nalazi izvan opsega (poruke s imenom Java klase / internal error)   (2026-12-15 19:59 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Nalazi sub-agenta iz čitanja koda, nisu popravljani niti reproducirani. (1) lusql --data <obična datoteka>: Main.runPersistent ispisuje 'error: cannot open database: ' + e.getMessage(), a poruka vjerojatno sadrži 'java.nio.file.FileAlreadyExistsException'. (2) ScriptRunner ima mrežu 'error: internal error: <klasa>' za neočekivane RuntimeExceptione. Nad in-memory engineom nije dostupna iz SQL-a, ali s --data bi je mogao izazvati 'row too large' (IllegalArgumentException u PersistentStorage). Oba slučaja krše cilj 'bez Java imena klasa i internal error'. Odluka čovjeka: novi korak ili dokumentirano ograničenje.
+
+## S-807 — Demo skripta razina Pass -> 3 -> 4 -> 5 (perzistencija kroz dva procesa lusql --data) provjerena testom   (2026-12-15 20:01 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/demo/1_pass.sql, engine/demo/1_pass.out, engine/demo/2_join.sql, engine/demo/2_join.out, engine/demo/3_index.sql, engine/demo/3_index.out, engine/demo/4_persist_write.sql, engine/demo/4_persist_write.out, engine/demo/5_persist_read.sql, engine/demo/5_persist_read.out, engine/demo/run_demo.sh, engine/src/test/java/com/algebra/lusql/DemoScriptTest.java
+- **test:** `./gradlew test --tests *DemoScriptTest && ./gradlew test` → test: zeleno (0.9s) / test: zeleno (9.4s)
+- **pokušaji:** 1
+- **cijena:** $0.2878
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@6e1ae1138d5ab0b5
+- **bilješke:** Demo skripte za razine Pass, 3, 4 i 5 s ručno izvedenim .out datotekama, run_demo.sh i DemoScriptTest. Razine 1–3 se izvršavaju in-process, a razina 5 u dva stvarna child JVM-a nad istim direktorijem, uz bajt-identične izlaze. U 3_index.sql je BETWEEN 25 AND 35 odabran tako da redoslijed redaka bude isti s indeksom i bez njega. (tokeni ulaz 16 + cache čitanje 241016 + cache upis 48746, izlaz 14176)
+
+## S-808 — Dokumentacija: engine/README.md (pokretanje svake razine, obrazloženje izbora jezika) i ažuriran GRAMMAR.md, provjereno testom   (2026-12-15 20:04 UTC)
+- **ishod:** PASS
+- **agent / model:** docs-agent / claude-haiku-5-5
+- **promijenjeno:** engine/README.md, engine/docs/GRAMMAR.md, engine/src/test/java/com/algebra/lusql/ReadmeDocTest.java
+- **test:** `./gradlew test --tests *DocTest && ./gradlew test` → test: zeleno (0.8s) / test: zeleno (8.6s)
+- **pokušaji:** 1
+- **cijena:** $0.0343
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@cfd2c51aff960f56
+- **bilješke:** Napisan engine/README.md s 8 naslova: pokretanje razina Pass, 3, 4 i 5, demo, izbor Jave 21 s poveznicom na docs/odluke/001, ograničenja. GRAMMAR.md je dopunjen pravilima o dubini izraza (AND/OR lanci iterativno, 20000 uvjeta, 'statement too complex') i odjeljkom Meta-naredbe; samo .plan radi u script modeu. Dodan je ReadmeDocTest (7 testova). (tokeni ulaz 36 + cache čitanje 998406 + cache upis 81422, izlaz 28290)
+
+## ODSTUPANJE — Recenzija faze 8: OK   (2026-12-15 20:06 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Presuda recenzenta je OK i nema blokirajućih problema. Cijeli suite i build su zeleni: 544 izvršena testa (prije faze 473), 0 preskočenih. Nema @Disabled ni slabljenja testova. S-801 do S-808 odgovaraju ugovorima, a pravila iz CLAUDE.md (bez ==, NULL logika, tombstone) su poštovana. Recenzent je čitanjem koda potvrdio dva poznata nalaza: (a) Main.java:59-60, težina NISKA: 'error: cannot open database: ' + UncheckedIOException.getMessage() sadrži ime Java klase (npr. java.nio.file.FileAlreadyExistsException). (b) ScriptRunner.java:32-33/49-50, težina NISKA do SREDNJA: INSERT/UPDATE s --data i prevelikim redom daje 'error: internal error: java.lang.IllegalArgumentException: row too large: ...' (PersistentStorage.java:294, Engine ne mapira IAE u SqlException). Uz to UPDATE više redova ostaje djelomično primijenjen (ponašanje prije faze 8). Oba nalaza krše cilj S-806 'bez Java imena klasa i internal error'. Napomena: ako sink.save baci grešku, Catalog ostaje s definicijom indeksa bez registriranog indeksa (dokumentirano kao fatalna I/O greška). Odluka čovjeka: zatvoriti fazu uz dokumentirana ograničenja ili dodati korak za popravak.
+
+## PLAN — Plan v11 odobren   (2026-12-15 20:11 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $1.0833
+- **run:** —
+- **bilješke:** Dodan S-809 (nalazi recenzije faze 8): čiste poruke za --data na običnu datoteku (not a directory / i/o error) i 'row too large' kao SqlException (RowTooLargeException extends IAE). Uveden je StorageEngine.checkRow (default no-op, promjena sučelja), pa Executor INSERT/UPDATE provjeri sve redove prije prvog zapisa. ERRORS.md je dopunjen. Postojeći testovi se ne mijenjaju.. Koraka u aktivnoj fazi 8: 9. Sub-agenti izvan koraka: planner $0.7714, reviewer $0.3119.
+
+## S-809 — Čiste poruke za --data na običnu datoteku i 'row too large' + provjera veličine svih redova prije prvog zapisa (INSERT/UPDATE)   (2026-12-15 20:14 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/RowTooLargeException.java, engine/src/main/java/com/algebra/lusql/storage/StorageEngine.java, engine/src/main/java/com/algebra/lusql/storage/persist/PersistentStorage.java, engine/src/main/java/com/algebra/lusql/index/IndexedStorage.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/main/java/com/algebra/lusql/cli/Main.java, engine/docs/ERRORS.md, engine/src/test/java/com/algebra/lusql/adversarial/PersistentErrorMessageTest.java
+- **test:** `./gradlew test --tests *PersistentErrorMessageTest && ./gradlew test` → test: zeleno (0.8s) / test: zeleno (8.6s)
+- **pokušaji:** 1
+- **cijena:** $0.9501
+- **run:** 27b1221a-aee9-4d26-b4e8-018f3a22e1cf@9b9b729d2ab6cbcb
+- **bilješke:** Uz --data, obična datoteka i nedostupan direktorij daju 'not a directory' odnosno 'i/o error', bez imena Java klase. Prevelik red daje SqlException 'row too large: ...' (RowTooLargeException extends IAE), bez 'internal error'. INSERT i UPDATE provjere sve redove kroz StorageEngine.checkRow prije prvog zapisa. ERRORS.md je dopunjen. Na starom kodu je palo 7/8 provjera, a nakon popravka je cijeli suite zelen bez izmjena postojećih testova. (tokeni ulaz 34 + cache čitanje 973513 + cache upis 81489, izlaz 17390)
+
+## INFO — Recenzija faze 8 (dopunska, nakon S-809): OK   (2026-12-15 20:15 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** S-809 odgovara ugovoru. Uz --data više nema puta iz običnog SQL-a do 'internal error' ni do imena Java klase. Preostala 'internal error' grana je samo za oštećene datoteke i I/O greške tijekom rada (izvan opsega). Pravila iz CLAUDE.md su poštovana. Test i build su zeleni, s 552 izvršena testa (prije faze 473, nakon S-808 544). Jedina izmjena postojećeg testa je odobrena izmjena index_tier.out iz S-804. Orkestrator je provjerio git diff: 2+/2-, samo redoslijed redaka. Nalazi recenzije faze 8 (a) i (b) su riješeni u S-809.
+
+## FAZA 8 — Faza zelena i zatvorena   (2026-12-15 20:16 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (9.1s)
+- **pokušaji:** 0
+- **cijena:** $0.1154
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: —. Trošak koraka faze $8.2711; sub-agenti izvan koraka: reviewer $0.1154; ukupno projekt $53.8780.

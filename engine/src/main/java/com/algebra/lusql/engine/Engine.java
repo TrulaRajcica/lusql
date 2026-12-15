@@ -17,6 +17,7 @@ import com.algebra.lusql.index.IndexedStorage;
 import com.algebra.lusql.parser.ParseException;
 import com.algebra.lusql.parser.Parser;
 import com.algebra.lusql.storage.InMemoryStorage;
+import com.algebra.lusql.storage.RowTooLargeException;
 import com.algebra.lusql.storage.StorageException;
 import com.algebra.lusql.catalog.CatalogSink;
 import com.algebra.lusql.catalog.IndexDef;
@@ -127,8 +128,12 @@ public final class Engine implements AutoCloseable {
         ensureOpen();
         try {
             return executor.execute(analyzer.analyze(Parser.parse(sql)));
-        } catch (ParseException | AnalysisException | CatalogException | StorageException e) {
+        } catch (ParseException | AnalysisException | CatalogException | StorageException
+                | RowTooLargeException e) {
             throw new SqlException(e.getMessage(), e);
+        } catch (StackOverflowError e) {
+            // zaštitna mreža za puteve koji nisu iterativni (npr. equals/hashCode/toString recorda)
+            throw new SqlException("statement too complex", null);
         }
     }
 
@@ -144,6 +149,8 @@ public final class Engine implements AutoCloseable {
             return planner.explain((BoundSelect) bound);
         } catch (ParseException | AnalysisException | CatalogException | StorageException e) {
             throw new SqlException(e.getMessage(), e);
+        } catch (StackOverflowError e) {
+            throw new SqlException("statement too complex", null);
         }
     }
 

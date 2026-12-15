@@ -1,0 +1,22 @@
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+(3 rows)
+name | name
+-----+-----
+(0 rows)
+name | name   | total
+-----+--------+------
+Ada  | Zagreb | 50
+Ada  | Zagreb | 20
+Cy   | Split  | 99
+(3 rows)
+error: ambiguous column: name

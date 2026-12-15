@@ -19,8 +19,10 @@ import java.util.Optional;
  *
  * <p>Pravila:
  * <ul>
- *   <li>Mutacije su validate-then-apply: prvo delegat (koji baca prije ikakve promjene),
- *       tek zatim indeksi.</li>
+ *   <li>Mutacije su validate-then-apply: prvo provjera tipova novih ključeva indeksa, zatim
+ *       delegat (koji baca prije ikakve promjene), tek zatim indeksi.</li>
+ *   <li>CREATE INDEX ide u dva koraka: {@link #prepareIndex} gradi i puni indeks bez
+ *       registracije, {@link PreparedIndex#commit()} ga registrira.</li>
  *   <li>Pozicija stupca računa se pri svakoj upotrebi iz Cataloga (nikad keširani int),
  *       pa ALTER ADD COLUMN ne kvari indekse.</li>
  *   <li>DROP TABLE i CREATE TABLE uklanjaju sve registrirane indekse tablice: nakon DROP pa
@@ -61,10 +63,72 @@ public final class IndexedStorage implements StorageEngine {
     }
 
     /**
-     * Stvara indeks i puni ga (backfill) jednim prolazom po živim redovima. Registrira se tek
-     * nakon uspješne izgradnje.
+     * Provjerava ključeve reda za sve indekse tablice PRIJE ikakvog zapisa. Ključevi izvan
+     * duljine reda se preskaču, pa delegat i dalje javlja ARITY_MISMATCH.
+     *
+     * @throws IllegalArgumentException "unsupported index key type: &lt;Tip&gt;"
      */
-    public void createIndex(IndexDef def) {
+    private void checkKeys(String table, Object[] row) {
+        if (row == null) {
+            return; // delegat baca NPE kao i prije
+        }
+        for (Entry e : entriesOf(table)) {
+            int col = columnOf(e.def());
+            if (col >= row.length) {
+                continue;
+            }
+            Object key = row[col];
+            if (key != null
+                    && !(key instanceof Long || key instanceof String || key instanceof Boolean)) {
+                throw new IllegalArgumentException(
+                        "unsupported index key type: " + key.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * Izgrađen i napunjen indeks koji još nije registriran. {@link #commit()} ga registrira.
+     */
+    public static final class PreparedIndex {
+        private final IndexedStorage owner;
+        private final IndexDef def;
+        private final Index index;
+        private boolean committed = false;
+
+        private PreparedIndex(IndexedStorage owner, IndexDef def, Index index) {
+            this.owner = owner;
+            this.def = def;
+            this.index = index;
+        }
+
+        public IndexDef def() {
+            return def;
+        }
+
+        /**
+         * Registrira indeks.
+         *
+         * @throws IllegalStateException "index already committed: &lt;ime&gt;" pri drugom pozivu
+         * @throws IllegalArgumentException "index already exists: &lt;ime&gt;" ako je ime u
+         *         međuvremenu registrirano (bez promjene)
+         */
+        public void commit() {
+            if (committed) {
+                throw new IllegalStateException("index already committed: " + def.name());
+            }
+            if (owner.indexes.containsKey(def.name())) {
+                throw new IllegalArgumentException("index already exists: " + def.name());
+            }
+            owner.indexes.put(def.name(), new Entry(def, index));
+            committed = true;
+        }
+    }
+
+    /**
+     * Stvara indeks i puni ga (backfill) jednim prolazom po živim redovima, ali ga NE registrira.
+     * Neuspjeh ne mijenja ništa.
+     */
+    public PreparedIndex prepareIndex(IndexDef def) {
         Objects.requireNonNull(def, "def");
         if (indexes.containsKey(def.name())) {
             throw new IllegalArgumentException("index already exists: " + def.name());
@@ -79,7 +143,15 @@ public final class IndexedStorage implements StorageEngine {
             Row r = it.next();
             idx.insert(r.get(col), r.rid()); // NULL ključ se po ugovoru preskače
         }
-        indexes.put(def.name(), new Entry(def, idx));
+        return new PreparedIndex(this, def, idx);
+    }
+
+    /**
+     * Stvara indeks i puni ga (backfill) jednim prolazom po živim redovima. Registrira se tek
+     * nakon uspješne izgradnje.
+     */
+    public void createIndex(IndexDef def) {
+        prepareIndex(def).commit();
     }
 
     public Optional<Index> index(String name) {
@@ -134,8 +206,15 @@ public final class IndexedStorage implements StorageEngine {
         removeIndexesOf(table);
     }
 
+    /** Delegira provjeru reda unutarnjoj pohrani; indeksi se ne diraju. */
+    @Override
+    public void checkRow(String table, Object[] row) {
+        delegate.checkRow(table, row);
+    }
+
     @Override
     public RID insert(String table, Object[] row) {
+        checkKeys(table, row); // prije ikakvog zapisa
         RID rid = delegate.insert(table, row);
         for (Entry e : entriesOf(table)) {
             e.index().insert(row[columnOf(e.def())], rid);
@@ -159,6 +238,7 @@ public final class IndexedStorage implements StorageEngine {
 
     @Override
     public void update(String table, RID rid, Object[] row) {
+        checkKeys(table, row); // novi ključevi prije ikakvog zapisa
         Object[] old = delegate.get(table, rid); // NO_SUCH_ROW prije promjene
         delegate.update(table, rid, row); // NO_SUCH_ROW / ARITY_MISMATCH prije promjene
         for (Entry e : entriesOf(table)) {

@@ -31,6 +31,8 @@ public final class ScriptRunner {
             return "error: " + e.getMessage();
         } catch (RuntimeException e) {
             return "error: internal error: " + e;
+        } catch (StackOverflowError e) {
+            return "error: statement too complex";
         }
     }
 
@@ -46,6 +48,8 @@ public final class ScriptRunner {
             return "error: " + e.getMessage();
         } catch (RuntimeException e) {
             return "error: internal error: " + e;
+        } catch (StackOverflowError e) {
+            return "error: statement too complex";
         }
     }
 

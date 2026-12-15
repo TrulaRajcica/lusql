@@ -1,0 +1,48 @@
+OK
+OK
+OK
+4 rows inserted
+3 rows inserted
+4 rows inserted
+id   | name | age | city_id
+-----+------+-----+--------
+1000 | Zoe  | 30  | NULL
+(1 row)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+1000 | Zoe  | 30  | NULL
+(2 rows)
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+(3 rows)
+OK
+OK
+OK
+Project
+└─ IndexScan(users, idx_users_id, id = 1000)
+id   | name | age | city_id
+-----+------+-----+--------
+1000 | Zoe  | 30  | NULL
+(1 row)
+Project
+└─ IndexScan(users, idx_users_age, age >= 25 AND age <= 35)
+id   | name | age | city_id
+-----+------+-----+--------
+1    | Ada  | 30  | 10
+1000 | Zoe  | 30  | NULL
+(2 rows)
+Project
+└─ Project
+   └─ IndexNestedLoopJoin
+      ├─ SeqScan(users)
+      └─ IndexLookup(cities, idx_cities_id, id = ?)
+name | name
+-----+-------
+Ada  | Zagreb
+Ben  | Zagreb
+Cy   | Split
+(3 rows)

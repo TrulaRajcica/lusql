@@ -31,16 +31,25 @@ public final class BoundExprs {
         return Collections.unmodifiableList(out);
     }
 
+    /**
+     * Lijeva AND-kralježnica se obilazi petljom: najlijeviji ne-AND čvor je prvi konjunkt, zatim
+     * se odozdo prema gore rastavlja desno dijete svakog AND čvora (rekurzivno; ta dubina je
+     * ograničena parserom). Redoslijed konjunkata je slijeva nadesno.
+     */
     private static void collect(BoundExpr e, List<BoundExpr> out) {
         if (e == null) {
             return;
         }
-        if (e instanceof BoundLogical l && l.op() == BinaryOp.AND) {
-            collect(l.left(), out);
-            collect(l.right(), out);
-            return;
+        List<BoundLogical> spine = new ArrayList<>();
+        BoundExpr cur = e;
+        while (cur instanceof BoundLogical l && l.op() == BinaryOp.AND) {
+            spine.add(l);
+            cur = l.left();
         }
-        out.add(e);
+        out.add(cur);
+        for (int i = spine.size() - 1; i >= 0; i--) {
+            collect(spine.get(i).right(), out);
+        }
     }
 
     /** Skup tableIndex svih BoundColumn u izrazu; literal (i null) -> prazan skup. */
@@ -50,43 +59,74 @@ public final class BoundExprs {
         return out;
     }
 
+    /** Lijeva kralježnica binarnih čvorova petljom; desna djeca i operandi rekurzivno. */
     private static void addSources(BoundExpr e, Set<Integer> out) {
         if (e == null) {
             return;
         }
-        switch (e) {
+        List<BoundExpr> rights = new ArrayList<>();
+        BoundExpr cur = e;
+        while (true) {
+            if (cur instanceof BoundComparison c) {
+                rights.add(c.right());
+                cur = c.left();
+            } else if (cur instanceof BoundLogical l) {
+                rights.add(l.right());
+                cur = l.left();
+            } else {
+                break;
+            }
+        }
+        switch (cur) {
             case BoundColumn c -> out.add(c.tableIndex());
             case BoundLiteral l -> {
             }
-            case BoundComparison c -> {
-                addSources(c.left(), out);
-                addSources(c.right(), out);
-            }
-            case BoundLogical l -> {
-                addSources(l.left(), out);
-                addSources(l.right(), out);
-            }
+            case BoundComparison c -> addSources(c, out);
+            case BoundLogical l -> addSources(l, out);
             case BoundNot n -> addSources(n.operand(), out);
             case BoundIsNull n -> addSources(n.operand(), out);
+        }
+        for (int i = rights.size() - 1; i >= 0; i--) {
+            addSources(rights.get(i), out);
         }
     }
 
     /**
      * Kopija izraza u kojoj je svaki BoundColumn(t, c, type) zamijenjen s
-     * BoundColumn(t, columnMap[c], type); ostali čvorovi se rekonstruiraju.
+     * BoundColumn(t, columnMap[c], type); ostali čvorovi se rekonstruiraju. Lijeva kralježnica
+     * binarnih čvorova se obnavlja petljom odozdo prema gore.
      */
     public static BoundExpr remap(BoundExpr e, int[] columnMap) {
         Objects.requireNonNull(columnMap, "columnMap");
         if (e == null) {
             return null;
         }
+        List<BoundExpr> spine = new ArrayList<>();
+        BoundExpr cur = e;
+        while (cur instanceof BoundComparison || cur instanceof BoundLogical) {
+            spine.add(cur);
+            cur = cur instanceof BoundComparison c ? c.left() : ((BoundLogical) cur).left();
+        }
+        BoundExpr acc = remapLeaf(cur, columnMap);
+        for (int i = spine.size() - 1; i >= 0; i--) {
+            BoundExpr node = spine.get(i);
+            if (node instanceof BoundComparison c) {
+                acc = new BoundComparison(c.op(), acc, remap(c.right(), columnMap));
+            } else {
+                BoundLogical l = (BoundLogical) node;
+                acc = new BoundLogical(l.op(), acc, remap(l.right(), columnMap));
+            }
+        }
+        return acc;
+    }
+
+    /** Remap čvora koji nije BoundComparison/BoundLogical. */
+    private static BoundExpr remapLeaf(BoundExpr e, int[] columnMap) {
         return switch (e) {
             case BoundColumn c -> new BoundColumn(c.tableIndex(), columnMap[c.columnIndex()], c.type());
             case BoundLiteral l -> l;
-            case BoundComparison c -> new BoundComparison(c.op(), remap(c.left(), columnMap),
-                    remap(c.right(), columnMap));
-            case BoundLogical l -> new BoundLogical(l.op(), remap(l.left(), columnMap),
-                    remap(l.right(), columnMap));
+            case BoundComparison c -> remap(c, columnMap);
+            case BoundLogical l -> remap(l, columnMap);
             case BoundNot n -> new BoundNot(remap(n.operand(), columnMap));
             case BoundIsNull n -> new BoundIsNull(remap(n.operand(), columnMap), n.negated());
         };

@@ -1,0 +1,18 @@
+id   | name | age  | city_id
+-----+------+------+--------
+1    | Ada  | 30   | 10
+2    | Ben  | NULL | 10
+3    | Cy   | 40   | 20
+1000 | Zoe  | 30   | NULL
+(4 rows)
+Project
+└─ IndexScan(users, idx_users_id, id = 1000)
+id   | name | age | city_id
+-----+------+-----+--------
+1000 | Zoe  | 30  | NULL
+(1 row)
+1 row inserted
+id | name | age | city_id
+---+------+-----+--------
+4  | Dee  | 22  | 20
+(1 row)

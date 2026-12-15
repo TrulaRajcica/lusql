@@ -1,0 +1,10 @@
+OK
+4 rows inserted
+OK
+id   | name | age  | city_id
+-----+------+------+--------
+1    | Ada  | 30   | 10
+2    | Ben  | NULL | 10
+3    | Cy   | 40   | 20
+1000 | Zoe  | 30   | NULL
+(4 rows)

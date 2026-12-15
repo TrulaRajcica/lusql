@@ -9,6 +9,8 @@ import com.algebra.lusql.parser.Expr;
 import com.algebra.lusql.parser.IsNullExpr;
 import com.algebra.lusql.parser.Literal;
 import com.algebra.lusql.parser.NotExpr;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -51,11 +53,32 @@ public final class ExpressionBinder {
         return requireBoolean(bind(expr, scope));
     }
 
+    /**
+     * Lijeva kralježnica binarnih čvorova veže se petljom: najprije najlijeviji list, zatim se
+     * odozdo prema gore veže desno dijete svakog čvora (rekurzivno; ta dubina je ograničena
+     * parserom) i kombinira. Redoslijed provjera je isti kao kod rekurzivnog vezanja: lijevi
+     * operand je potpuno vezan i provjeren prije desnog.
+     */
     private static BoundExpr bindWith(Expr expr, Function<ColumnRef, BoundExpr> columns) {
+        List<BinaryExpr> spine = new ArrayList<>();
+        Expr cur = expr;
+        while (cur instanceof BinaryExpr b) {
+            spine.add(b);
+            cur = b.left();
+        }
+        BoundExpr acc = bindLeaf(cur, columns);
+        for (int i = spine.size() - 1; i >= 0; i--) {
+            acc = bindBinary(spine.get(i), acc, columns);
+        }
+        return acc;
+    }
+
+    /** Vezanje čvora koji nije BinaryExpr. */
+    private static BoundExpr bindLeaf(Expr expr, Function<ColumnRef, BoundExpr> columns) {
         return switch (expr) {
             case ColumnRef c -> columns.apply(c);
             case Literal l -> l.type() == null ? BoundLiteral.NULL : new BoundLiteral(l.value(), l.type());
-            case BinaryExpr b -> bindBinary(b, columns);
+            case BinaryExpr b -> bindWith(b, columns);
             case NotExpr n -> new BoundNot(requireBoolean(bindWith(n.operand(), columns)));
             case IsNullExpr i -> new BoundIsNull(bindWith(i.operand(), columns), i.negated());
         };
@@ -73,9 +96,11 @@ public final class ExpressionBinder {
         return new BoundColumn(0, idx, schema.columns().get(idx).type());
     }
 
-    private static BoundExpr bindBinary(BinaryExpr b, Function<ColumnRef, BoundExpr> columns) {
+    /** boundLeft je već vezani (i potpuno provjereni) lijevi operand čvora b. */
+    private static BoundExpr bindBinary(BinaryExpr b, BoundExpr boundLeft,
+            Function<ColumnRef, BoundExpr> columns) {
         if (b.op().isComparison()) {
-            BoundExpr left = bindWith(b.left(), columns);
+            BoundExpr left = boundLeft;
             BoundExpr right = bindWith(b.right(), columns);
             Type lt = left.type();
             Type rt = right.type();
@@ -85,7 +110,7 @@ public final class ExpressionBinder {
             }
             return new BoundComparison(b.op(), left, right);
         }
-        BoundExpr left = requireBoolean(bindWith(b.left(), columns));
+        BoundExpr left = requireBoolean(boundLeft);
         BoundExpr right = requireBoolean(bindWith(b.right(), columns));
         return new BoundLogical(b.op(), left, right);
     }

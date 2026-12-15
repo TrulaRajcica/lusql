@@ -4,6 +4,7 @@ import com.algebra.lusql.catalog.Catalog;
 import com.algebra.lusql.catalog.TableSchema;
 import com.algebra.lusql.storage.RID;
 import com.algebra.lusql.storage.Row;
+import com.algebra.lusql.storage.RowTooLargeException;
 import com.algebra.lusql.storage.StorageEngine;
 import com.algebra.lusql.storage.StorageException;
 import java.io.IOException;
@@ -42,7 +43,8 @@ import java.util.Set;
  * <p><b>Raspored .heap:</b> svaka stranica ima int freeOffset na offsetu 0 (0 u svježoj stranici
  * znači 4); od offseta 4 nadalje slijede zapisi {@code int duljina + bajtovi RowCodec.encode}.
  * Red mora stati u jednu stranicu ({@code 4 + len <= PAGE_SIZE - 4}); veći red se odbija s
- * IllegalArgumentException prije ikakvog zapisa (overflow stranice nisu podržane).
+ * {@link RowTooLargeException} (podklasa IllegalArgumentException) prije ikakvog zapisa
+ * (overflow stranice nisu podržane); {@link #checkRow} radi istu provjeru bez zapisa.
  *
  * <p><b>Točke potvrde:</b> insert piše redom (1) zapis na rep heapa, (2) unos direktorija za
  * slot {@code slotCount}, (3) novi {@code slotCount} u zaglavlje. Korak 3 je točka potvrde: prekid
@@ -291,7 +293,7 @@ public final class PersistentStorage implements StorageEngine, AutoCloseable {
         byte[] rec = RowCodec.encode(schema, row);
         int need = 4 + rec.length;
         if (need > MAX_RECORD) {
-            throw new IllegalArgumentException("row too large: " + table + " needs " + need
+            throw new RowTooLargeException("row too large: " + table + " needs " + need
                     + " bytes, page holds " + MAX_RECORD);
         }
         return rec;
@@ -491,6 +493,14 @@ public final class PersistentStorage implements StorageEngine, AutoCloseable {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Ista provjera kao insert/update (tablica, arity, tip, veličina), bez ikakvog zapisa. */
+    @Override
+    public void checkRow(String table, Object[] row) {
+        table(table);
+        Objects.requireNonNull(row);
+        encodeChecked(table, row);
     }
 
     @Override

@@ -29,6 +29,11 @@ import java.util.Objects;
  * tablicu u Catalogu i na disku, pa tek onda briše pohranu (prekid ostavlja samo siroče).
  * DML i SELECT nikad ne zovu sink. Iznimka iz {@code sink.save} se propušta bez rollbacka
  * Cataloga: I/O greška pri zapisu sheme je fatalna.
+ *
+ * <p>CREATE INDEX ima redoslijed izgradnja -&gt; catalog -&gt; sink -&gt; registracija: indeks se
+ * najprije izgradi i napuni bez registracije ({@link IndexedStorage#prepareIndex}), zatim se
+ * definicija upisuje u Catalog, poziva se sink i tek tada se indeks registrira u pohrani, pa
+ * neuspjela izgradnja ne ostavlja definiciju indeksa bez indeksa.
  */
 public final class Executor {
 
@@ -70,6 +75,10 @@ public final class Executor {
                 yield Result.ok();
             }
             case BoundInsert i -> {
+                // validate-then-apply: svi redovi se provjere prije prvog zapisa
+                for (Object[] row : i.rows()) {
+                    storage.checkRow(i.table(), row);
+                }
                 for (Object[] row : i.rows()) {
                     storage.insert(i.table(), row);
                 }
@@ -82,9 +91,11 @@ public final class Executor {
                 if (!(storage instanceof IndexedStorage indexed)) {
                     throw new IllegalStateException("indexes require IndexedStorage");
                 }
+                // backfill prije Cataloga: neuspjeh ne mijenja Catalog, sink ni registar indeksa
+                IndexedStorage.PreparedIndex p = indexed.prepareIndex(c.def());
                 catalog.createIndex(c.def());
                 sink.save(catalog);
-                indexed.createIndex(c.def()); // backfill
+                p.commit(); // registracija tek nakon savea
                 yield Result.ok();
             }
         };
@@ -117,12 +128,18 @@ public final class Executor {
         }
         int[] cols = u.columns();
         Object[] vals = u.values();
+        // validate-then-apply: svi novi redovi se izgrade i provjere prije prvog zapisa
+        List<Object[]> noviRedovi = new ArrayList<>(hits.size());
         for (Row r : hits) {
             Object[] novi = r.values();
             for (int i = 0; i < cols.length; i++) {
                 novi[cols[i]] = vals[i];
             }
-            storage.update(u.table(), r.rid(), novi);
+            storage.checkRow(u.table(), novi);
+            noviRedovi.add(novi);
+        }
+        for (int k = 0; k < hits.size(); k++) {
+            storage.update(u.table(), hits.get(k).rid(), noviRedovi.get(k));
         }
         return Result.updated(hits.size());
     }

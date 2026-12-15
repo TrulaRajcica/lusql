@@ -54,9 +54,18 @@ public final class Main {
         }
         com.algebra.lusql.engine.Engine opened;
         try {
-            opened = com.algebra.lusql.engine.Engine.open(Path.of(args[1]),
+            Path dir = Path.of(args[1]);
+            if (Files.exists(dir) && !Files.isDirectory(dir)) {
+                out.println("error: cannot open database: not a directory: " + args[1]);
+                return 1;
+            }
+            opened = com.algebra.lusql.engine.Engine.open(dir,
                     com.algebra.lusql.engine.Engine.DEFAULT_POOL_PAGES);
-        } catch (IllegalStateException | IllegalArgumentException | java.io.UncheckedIOException e) {
+        } catch (java.io.UncheckedIOException e) {
+            // bez poruke iznimke: ona nosi ime Java klase
+            out.println("error: cannot open database: i/o error: " + args[1]);
+            return 1;
+        } catch (IllegalStateException | IllegalArgumentException e) {
             out.println("error: cannot open database: " + e.getMessage());
             return 1;
         }
