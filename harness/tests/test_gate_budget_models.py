@@ -91,3 +91,10 @@ def test_model_po_pokusaju():
 def test_nepoznat_model():
     with pytest.raises(ValueError):
         models.cost_usd("gpt-whatever", 1, 1)
+
+
+def test_gate_uvijek_stvarno_pokrece_testove():
+    from harness.gate import DEFAULT_COMMANDS
+    for name in ("test", "build"):
+        argv = DEFAULT_COMMANDS[name]
+        assert "cleanTest" in argv and argv.index("cleanTest") < argv.index(name)

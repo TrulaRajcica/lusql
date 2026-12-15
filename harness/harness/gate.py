@@ -9,8 +9,10 @@ from pathlib import Path
 
 # Jedine naredbe koje gate smije pokrenuti. Ključ je ime koje koristi plan, vrijednost argv.
 DEFAULT_COMMANDS: dict[str, list[str]] = {
-    "build": ["./gradlew", "build", "--console=plain"],
-    "test": ["./gradlew", "test", "--console=plain"],
+    # cleanTest: testovi se UVIJEK stvarno izvrše — gate nikad ne prihvaća Gradleov UP-TO-DATE rezultat
+    # koji je ostao od sub-agentovog pokretanja (dokaz mora biti harnessov, ne preuzet).
+    "build": ["./gradlew", "cleanTest", "build", "--console=plain"],
+    "test": ["./gradlew", "cleanTest", "test", "--console=plain"],
     # Jednokratno: generira ./gradlew u engine/ (treba settings.gradle.kts). Fiksna verzija Gradlea.
     "wrapper": ["gradle", "wrapper", "--gradle-version", "9.9.3", "--console=plain"],
 }

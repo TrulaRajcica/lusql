@@ -1,0 +1,39 @@
+{
+  "suite": "v1",
+  "suite_sha256": "13cb209ea6fd5a80470393eb3de41fd1f54dba73493c7de72bca22d8e2f4fca1",
+  "pilot": false,
+  "repo_head": "40872ff",
+  "repo_dirty": false,
+  "orchestrator_model": "claude-sonnet-5-5",
+  "started_at": "2026-12-15T13:39:09+00:00",
+  "runs": [
+    "A1-haiku-t1",
+    "A1-haiku-t2",
+    "A1-sonnet-t1",
+    "A1-sonnet-t2",
+    "A1-opus-t1",
+    "A1-opus-t2",
+    "A2-haiku-t1",
+    "A2-haiku-t2",
+    "A2-sonnet-t1",
+    "A2-sonnet-t2",
+    "A2-opus-t1",
+    "A2-opus-t2",
+    "A3-haiku-t1",
+    "A3-haiku-t2",
+    "A3-sonnet-t1",
+    "A3-sonnet-t2",
+    "A3-opus-t1",
+    "A3-opus-t2",
+    "B1-haiku-t1",
+    "B1-haiku-t2",
+    "B2-sonnet-t1",
+    "C1-haiku-t1",
+    "C2-haiku-t1",
+    "D1-haiku-t1"
+  ],
+  "argv": [
+    "run"
+  ],
+  "finished_at": "2026-12-15T13:55:27+00:00"
+}

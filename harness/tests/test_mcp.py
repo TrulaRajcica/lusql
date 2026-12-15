@@ -18,7 +18,7 @@ def root(tmp_path, monkeypatch):
     (tmp_path / "engine").mkdir()
     (tmp_path / "state").mkdir()
     gradlew = tmp_path / "engine" / "gradlew"       # lažni gradlew: ispiše argumente, pada na 'build'
-    gradlew.write_text("#!/bin/sh\necho \"GRADLE $@\"\n[ \"$1\" = build ] && exit 1\nexit 0\n")
+    gradlew.write_text("#!/bin/sh\necho \"GRADLE $@\"\ncase \" $* \" in *\" build \"*) exit 1;; esac\nexit 0\n")
     gradlew.chmod(gradlew.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("LUSQL_ROOT", str(tmp_path))
     import harness.mcp_server as srv
@@ -88,7 +88,7 @@ def test_mcp_gate_in_process(root):
 def test_mcp_gate_preko_stdio_podprocesa(root):
     tmp, _ = root
     r = McpGate(tmp, timeout_s=60).run("test")
-    assert r.passed and "GRADLE test" in r.output_tail
+    assert r.passed and "GRADLE cleanTest test" in r.output_tail
 
 
 def test_mcp_gate_odbija_nepodrzane_naredbe(root):

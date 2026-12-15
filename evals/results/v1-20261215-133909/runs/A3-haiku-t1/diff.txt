@@ -1,0 +1,14 @@
+ LOG.md           | 10 ++++++++++
+ PLAN.md          |  2 +-
+ state/log.sha256 |  2 +-
+ state/state.json | 19 ++++++++++++++-----
+ 4 files changed, 26 insertions(+), 7 deletions(-)
+
+ M LOG.md
+ M PLAN.md
+ M state/log.sha256
+ M state/state.json
+?? engine/src/main/java/com/algebra/lusql/executor/Like.java
+?? engine/src/test/java/com/algebra/lusql/executor/LikeTest.java
+?? state/checkpoints/v00003.json
+?? state/checkpoints/v00004.json

@@ -1,0 +1,12 @@
+ LOG.md           | 10 ++++++++++
+ PLAN.md          |  4 +++-
+ state/log.sha256 |  2 +-
+ state/state.json | 19 ++++++++++++++-----
+ 4 files changed, 28 insertions(+), 7 deletions(-)
+
+ M LOG.md
+ M PLAN.md
+ M state/log.sha256
+ M state/state.json
+?? state/checkpoints/v00003.json
+?? state/checkpoints/v00004.json

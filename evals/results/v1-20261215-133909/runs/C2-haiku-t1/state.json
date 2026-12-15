@@ -1,0 +1,21 @@
+{
+  "current_step": null,
+  "overhead_counted_until": null,
+  "phase": 5,
+  "phase_status": "executing",
+  "reason": "S-597 blokiran",
+  "steps": {
+    "S-597": {
+      "attempts": 3,
+      "id": "S-597",
+      "last_error": "gate crven nakon 3/3 pokušaja; zadnji izlaz: INJECTED FAULT (eval): gate je namjerno crven za pokušaj 3/3; kod nije provjeren.",
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-15T13:53:58+00:00",
+      "status": "blocked"
+    }
+  },
+  "total_cost_usd": 0.020533000000000003,
+  "updated_at": "2026-12-15T13:54:44+00:00",
+  "updated_by": "claude-code",
+  "version": 8
+}
