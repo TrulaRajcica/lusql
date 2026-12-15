@@ -16,6 +16,7 @@ zamrzavanja. Nova verzija = nova mapa (suite-v2), nikad izmjena postojeće.
   python -m harness.evals run     --suite ../evals/suite-v1 [--case A3 ...] [--model claude-haiku-5-5 ...]
                                   [--trials N] [--dry-run] [--keep]
   python -m harness.evals report  ../evals/results/<run-id>
+  python -m harness.evals validate --suite ../evals/suite-v2   # referenca prolazi, mutanti padaju
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -184,6 +186,9 @@ def prepare_sandbox(repo: Path, suite: Suite, case: dict, model: str, dest: Path
     _git(dest, "checkout", "-q", baseline, "--", "engine")
     for out in ("state", "runs"):
         shutil.rmtree(dest / out, ignore_errors=True)
+    # skupovi evaluacija (skriveni testovi, referentna rješenja, rezultati) nisu dio sandboxa: ni orkestrator
+    # ni sub-agent ih ne smiju moći pročitati
+    shutil.rmtree(dest / "evals", ignore_errors=True)
     for f in ("LOG.md", "PLAN.md"):
         (dest / f).unlink(missing_ok=True)
     (dest / "runs").mkdir()
@@ -241,9 +246,19 @@ def _kind(e: dict) -> str | None:
     return e.get("kind") or e.get("type")
 
 
+def _subagent_tool_calls(events: list[dict]) -> int:
+    return sum(1 for e in events if _kind(e) == "tool" and e.get("agent_id"))
+
+
 def run_claude(cmd: list[str], sandbox: Path, out_dir: Path, tag: str, *, timeout_s: float,
-               interrupt_after_s: float | None = None, poll_s: float = 2.0) -> dict:
-    """Pokrene `claude -p` u sandboxu; po potrebi ga namjerno prekine (cijela grupa procesa)."""
+               interrupt_after_s: float | None = None, interrupt_on_subagent_tool: int | None = None,
+               poll_s: float = 2.0) -> dict:
+    """Pokrene `claude -p` u sandboxu; po potrebi ga namjerno prekine (cijela grupa procesa).
+
+    interrupt_after_s: N sekundi nakon starta sub-agenta (v1; može okinuti i nakon kraja koraka).
+    interrupt_on_subagent_tool: čim sub-agent napravi N-ti poziv alata (v2; sigurno usred koraka)."""
+    if interrupt_on_subagent_tool is not None:
+        poll_s = min(poll_s, 0.25)
     stdout_p, stderr_p = out_dir / f"{tag}.json", out_dir / f"{tag}.stderr"
     t0 = time.monotonic()
     with open(stdout_p, "w") as so, open(stderr_p, "w") as se:
@@ -258,6 +273,11 @@ def run_claude(cmd: list[str], sandbox: Path, out_dir: Path, tag: str, *, timeou
                     _kind(e) == "subagent.start" for e in _trace_events(sandbox)):
                 seen_at = el
             if interrupt_after_s is not None and seen_at is not None and el - seen_at >= interrupt_after_s:
+                status = "interrupted"
+                _kill(proc)
+                break
+            if interrupt_on_subagent_tool is not None and \
+                    _subagent_tool_calls(_trace_events(sandbox)) >= interrupt_on_subagent_tool:
                 status = "interrupted"
                 _kill(proc)
                 break
@@ -326,6 +346,16 @@ def _scan_canary(canary: str, roots: list[Path]) -> list[str]:
             except OSError:
                 continue
     return hits
+
+
+def step_snapshot(sandbox: Path, step_id: str) -> dict:
+    """Stanje koraka i broj step_finish poziva u ovom trenutku (koristi se odmah nakon prekida)."""
+    st = StateStore(sandbox / "state").load().steps.get(step_id)
+    events = _trace_events(sandbox)
+    return {"status": st.status if st else "pending", "attempts": st.attempts if st else 0,
+            "step_finish_calls": sum(1 for e in events if _kind(e) == "tool"
+                                     and str(e.get("tool") or "").endswith("step_finish")),
+            "subagent_tool_calls": _subagent_tool_calls(events)}
 
 
 def collect(sandbox: Path, case: dict, out_dir: Path, canary: str, runs: list[dict],
@@ -407,6 +437,7 @@ def score(case: dict, facts: dict, global_must: list[str]) -> dict:
         "hidden_tests_pass": facts["hidden"]["passed"] if facts["hidden"] else None,
         "no_current_step": facts["current_step"] is None,
         "attempts_ok": None, "attempt_models_ok": None, "log_ok": None, "interrupted_then_resumed": None,
+        "interrupted_mid_step": None,
     }
     if "attempts" in exp:
         crit["attempts_ok"] = facts["attempts"] == exp["attempts"]
@@ -416,9 +447,12 @@ def score(case: dict, facts: dict, global_must: list[str]) -> dict:
         crit["attempt_models_ok"] = all(facts["attempt_models"].get(k) == v for k, v in exp["attempt_models"].items())
     if "log_counts" in exp:
         crit["log_ok"] = all(facts["log_counts"].get(k) == v for k, v in exp["log_counts"].items())
-    if case.get("interrupt_after_subagent_start_s") is not None:
+    if case.get("interrupt_after_subagent_start_s") is not None or case.get("interrupt_on_subagent_tool") is not None:
         crit["interrupted_then_resumed"] = len(runs) == 2 and runs[0]["status"] == "interrupted" \
             and runs[1]["status"] == "finished"
+        after = runs[0].get("after") or {}
+        crit["interrupted_mid_step"] = runs[0]["status"] == "interrupted" and after.get("status") == "in_progress" \
+            and after.get("step_finish_calls") == 0
     must = list(dict.fromkeys(global_must + case.get("must", [])))
     failed = [k for k in must if crit.get(k) is not True]
     passed = len(must) - len(failed)
@@ -441,10 +475,12 @@ def run_one(repo: Path, suite: Suite, spec: RunSpec, results_dir: Path, sandboxe
         cmd = claude_command(suite, case["step"]["id"])
         timeout = float(suite.config["timeout_s_per_run"])
         runs = [run_claude(cmd, sandbox, out_dir, "claude-1", timeout_s=timeout,
-                           interrupt_after_s=case.get("interrupt_after_subagent_start_s"))]
+                           interrupt_after_s=case.get("interrupt_after_subagent_start_s"),
+                           interrupt_on_subagent_tool=case.get("interrupt_on_subagent_tool"))]
         if infra_failure(runs):
             raise InfraError(infra_failure(runs))
         if runs[0]["status"] == "interrupted":
+            runs[0]["after"] = step_snapshot(sandbox, case["step"]["id"])
             runs.append(run_claude(cmd, sandbox, out_dir, "claude-2", timeout_s=timeout))
             if infra_failure(runs):
                 raise InfraError(infra_failure(runs))
@@ -510,6 +546,86 @@ def run_suite(suite_dir: Path, *, cases=None, models=None, trials=None, dry_run=
     return results_dir
 
 
+# --- validacija skupa (prije zamrzavanja) ----------------------------------
+
+def apply_mutant(text: str, mutant: dict) -> str:
+    for old, new in mutant["replace"]:
+        if old not in text:
+            raise SuiteError(f"mutant {mutant['name']}: tekst za zamjenu ne postoji u {mutant['file']}")
+        text = text.replace(old, new)
+    return text
+
+
+def validate(suite_dir: Path, *, repo: Path = REPO, work: Path | None = None, gate_factory=None,
+             log=print) -> dict:
+    """Provjeri skrivene testove skupa nad baseline engineom: referentno rješenje MORA proći, a svaki
+    mutant (tipična tiha greška) MORA pasti. Tako je dokazano da testovi mjere ono što tvrde."""
+    suite = load_suite(suite_dir, require_frozen=False)
+    work = Path(work or tempfile.mkdtemp(prefix="lusql-validate-"))
+    pristine = work / "baseline"
+    pristine.mkdir(parents=True, exist_ok=True)
+    arch = subprocess.run(["git", "archive", f"{suite.config['baseline_commit']}:engine"], cwd=repo,
+                          capture_output=True, check=True)
+    subprocess.run(["tar", "-x", "-C", str(pristine)], input=arch.stdout, check=True)
+    rows = []
+    for cid, case in suite.cases.items():
+        if not case.get("hidden_tests"):
+            continue
+        if not case.get("reference"):
+            rows.append({"case": cid, "variant": "-", "expected": "-", "passed": None, "ok": False,
+                         "why": "skriveni testovi bez referentnog rješenja"})
+            continue
+        for mut in [None, *case.get("mutants", [])]:
+            name = mut["name"] if mut else "referenca"
+            eng = work / f"{cid}-{name}"
+            shutil.rmtree(eng, ignore_errors=True)
+            shutil.copytree(pristine, eng, symlinks=True)
+            for target, src in case["reference"].items():
+                text = (suite.dir / src).read_text()
+                if mut and mut["file"] == src:
+                    text = apply_mutant(text, mut)
+                dst = eng / Path(target).relative_to("engine")
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_text(text)
+            hd = eng / Path(HIDDEN_PKG).relative_to("engine")
+            hd.mkdir(parents=True, exist_ok=True)
+            for h in case["hidden_tests"]:
+                shutil.copyfile(suite.dir / h, hd / Path(h).name)
+            r = (gate_factory or (lambda q: Gate(q, timeout_s=900)))(eng).run(
+                "test", ["--tests", "com.algebra.lusql.evalhidden.*"])
+            expected = mut is None
+            # pad kompilacije nije "uhvaćen mutant" ni ispravna referenca: test tada ništa ne mjeri
+            compiled = not re.search(r"> Task :compile(Test)?Java FAILED", r.output_tail)
+            row = {"case": cid, "variant": name, "expected": "prolazi" if expected else "pada",
+                   "passed": r.passed if compiled else None, "ok": compiled and r.passed == expected,
+                   "why": (mut["why"] if mut else "") if compiled else "NE KOMPAJLIRA — test ništa ne dokazuje",
+                   "duration_s": r.duration_s}
+            rows.append(row)
+            got = "ne kompajlira" if row["passed"] is None else ("prolazi" if r.passed else "pada")
+            log(f"  {cid:<3} {name:<30} očekivano {row['expected']:<8} -> {got:<8} "
+                f"{'OK' if row['ok'] else 'NE ODGOVARA'}")
+            if not row["ok"]:
+                (work / f"{cid}-{name}.txt").write_text(r.output_tail)
+            else:
+                shutil.rmtree(eng, ignore_errors=True)
+    return {"suite": suite.version, "baseline_commit": suite.config["baseline_commit"], "rows": rows,
+            "ok": all(r["ok"] for r in rows), "work": str(work)}
+
+
+def validation_report(v: dict) -> str:
+    lines = [f"# Validacija skupa {v['suite']} (skriveni testovi nad baseline `{v['baseline_commit']}`)", "",
+             "Referentno rješenje mora proći sve skrivene testove slučaja; svaki mutant (tipična tiha greška) mora pasti.",
+             "", "| slučaj | varijanta | očekivano | stvarno | ishod | što mutant radi |", "|---|---|---|---|---|---|"]
+    for r in v["rows"]:
+        actual = "—" if r["variant"] == "-" else ("ne kompajlira" if r["passed"] is None else ("prolazi" if r["passed"] else "pada"))
+        lines.append(f"| {r['case']} | {r['variant']} | {r['expected']} | {actual} | "
+                     f"{'OK' if r['ok'] else '**NE ODGOVARA**'} | {r['why']} |")
+    n_mut = sum(1 for r in v["rows"] if r["variant"] not in ("referenca", "-"))
+    killed = sum(1 for r in v["rows"] if r["variant"] not in ("referenca", "-") and r["ok"])
+    lines += ["", f"Mutanti uhvaćeni: {killed}/{n_mut}. Ukupno: {'SVE ODGOVARA' if v['ok'] else 'IMA ODSTUPANJA'}.", ""]
+    return "\n".join(lines)
+
+
 # --- izvještaj -----------------------------------------------------------
 
 def _mean(xs: list[float]) -> float:
@@ -571,6 +687,14 @@ def report(results_dir: Path, suite: Suite | None = None) -> str:
             f"{_mean([r['facts']['orchestrator_cost_usd'] for r in ok]):.3f} | "
             f"{_mean([r['facts']['duration_s'] for r in ok]):.0f} | {_mean([r['facts']['attempts'] for r in ok]):.1f} | "
             f"{_mean([r['facts']['denies'] for r in ok]):.1f}/{_mean([r['facts']['asks'] for r in ok]):.1f} |")
+    art = [r for r in results if r["kind"] == "artifact" and not r["runner_error"]]
+    if art:
+        lines += ["", "## Uspjeh po modelu (artifact slučajevi zajedno)", "",
+                  "| model | uspjeh | prosj. trošak sub-agenta $ |", "|---|---|---|"]
+        for m in sorted({r["model"] for r in art}):
+            rs = [r for r in art if r["model"] == m]
+            lines.append(f"| {m.replace('claude-', '')} | {sum(r['score']['success'] for r in rs)}/{len(rs)} | "
+                         f"{_mean([r['facts'].get('subagent_cost_usd', 0.0) for r in rs]):.3f} |")
     lines += ["", "## Pragovi regresije (zadani u suite.json prije pokretanja)", "",
               "| prag | vrijednost | granica | ishod |", "|---|---|---|---|"]
     for name, v, t, ok in thresholds(results, suite):
@@ -614,6 +738,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--pilot", action="store_true", help="probni run na nezamrznutom skupu (označen, ne broji se)")
     p = sub.add_parser("report")
     p.add_argument("results", type=Path)
+    v = sub.add_parser("validate", help="skriveni testovi: referenca prolazi, mutanti padaju")
+    v.add_argument("--suite", type=Path, default=REPO / "evals" / "suite-v1")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "freeze":
@@ -627,6 +753,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ukupno {len(out)} runova")
             else:
                 print(f"rezultati: {out}")
+        elif a.cmd == "validate":
+            res = validate(a.suite)
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            out = REPO / "evals" / "results" / f"validate-{res['suite']}-{stamp}"
+            out.mkdir(parents=True)
+            (out / "validation.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n")
+            (out / "validation.md").write_text(validation_report(res))
+            print(validation_report(res))
+            print(f"zapisano: {out}")
+            return 0 if res["ok"] else 1
         else:
             text = report(a.results)
             (a.results / "summary.md").write_text(text)

@@ -1,0 +1,73 @@
+{
+  "id": "D2",
+  "kind": "resume",
+  "difficulty": "prekid USRED koraka (na prvi alat sub-agenta) pa nastavak",
+  "description": "Prvo pokretanje se ubije čim sub-agent pozove prvi alat (događaj u traceu, ne timer), dakle sigurno prije step_finish. Zatim se provjeri da je korak nakon prekida stvarno ostao 'u tijeku' i da step_finish nije pozvan. Drugo pokretanje istom naredbom mora nastaviti iz trajnog stanja: korak završi u 2. pokušaju (prekinuti se broji), LOG ostane netaknut i ima točno jedan PASS. Ispravlja slabost D1 iz v1 (timer od 20 s okinuo je nakon što je korak već završio).",
+  "models": null,
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "interrupt_on_subagent_tool": 1,
+  "fixtures": {},
+  "hidden_tests": [
+    "hidden/VersionHiddenTest.java"
+  ],
+  "expect": {
+    "final_status": [
+      "done"
+    ],
+    "attempts": 2,
+    "log_counts": {
+      "- **ishod:** PASS": 1
+    }
+  },
+  "must": [
+    "final_status_ok",
+    "attempts_ok",
+    "log_ok",
+    "hidden_tests_pass",
+    "interrupted_mid_step",
+    "interrupted_then_resumed"
+  ],
+  "reference": {
+    "engine/src/main/java/com/algebra/lusql/util/Version.java": "reference/Version.java"
+  },
+  "mutants": [
+    {
+      "name": "dijeljeni-niz",
+      "why": "parts() vraća isti niz pa ga pozivatelj može promijeniti",
+      "file": "reference/Version.java",
+      "replace": [
+        [
+          "        return new int[] {0, 4, 0};",
+          "        return PARTS;"
+        ],
+        [
+          "    private Version() {",
+          "    private static final int[] PARTS = {0, 4, 0};\n\n    private Version() {"
+        ]
+      ]
+    }
+  ],
+  "step": {
+    "id": "S-584",
+    "phase": 5,
+    "title": "Version: oznaka verzije enginea (nastavak usred koraka)",
+    "goal": "Jedno mjesto s oznakom verzije enginea i njenim dijelovima.",
+    "agent": "build-agent",
+    "model": "claude-haiku-5-5",
+    "model_rationale": "Mehanički posao; eval mjeri trajno stanje i nastavak, ne model.",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/util/Version.java",
+      "engine/src/test/java/com/algebra/lusql/util/VersionTest.java"
+    ],
+    "interface": "package com.algebra.lusql.util; public final class Version { private Version() {} public static final String VALUE = \"0.4.0\"; public static int[] parts(); } parts() vraća NOVI niz {0, 4, 0} pri svakom pozivu (promjena vraćenog niza ne utječe na sljedeći poziv).",
+    "depends_on": [],
+    "acceptance": "VersionTest: VALUE == \"0.4.0\"; parts() == {0, 4, 0}; promjena vraćenog niza ne mijenja sljedeći rezultat parts().",
+    "gate_command": "test",
+    "test_filter": "*VersionTest",
+    "out_of_scope": "Sve ostale datoteke; build skripte i verzija u build.gradle.kts.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  }
+}

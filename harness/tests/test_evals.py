@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FakeGate
+from harness.gate import GateResult
 from fakes import phases
 from harness import evals
 from harness.evals import SuiteError
@@ -46,6 +47,11 @@ if mode == "hang_then_ok" and n == 1:
     wf.step_start(step_id)
     ev(kind="subagent.start", agent_type="build-agent", step_id=step_id, attempt=1)
     time.sleep(120)
+if mode == "tool_then_hang" and n == 1:
+    wf.step_start(step_id)
+    ev(kind="subagent.start", agent_type="build-agent", step_id=step_id, attempt=1)
+    ev(kind="tool", agent_id="sub-1", agent_type="build-agent", tool="Read")
+    time.sleep(120)
 
 r = wf.step_start(step_id)
 ev(kind="subagent.start", agent_type="build-agent", step_id=step_id, attempt=r["attempt"])
@@ -63,6 +69,9 @@ ev(kind="policy", agent_type="build-agent", tool="Read", decision="deny", reason
 ev(kind="subagent.stop", agent_type="build-agent", model=r["model"], step_id=step_id, attempt=r["attempt"],
    cost_usd=0.02)
 wf.step_finish(step_id, "gotovo", files)
+if mode == "finish_then_tool_hang" and n == 1:
+    ev(kind="tool", agent_id="sub-1", agent_type="build-agent", tool="Read")
+    time.sleep(120)
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.05,
                   "num_turns": 4, "session_id": "fake-{{}}".format(n), "result": "DONE",
                   "usage": {{"output_tokens": 10}}}}))
@@ -247,3 +256,89 @@ def test_istekla_prijava_prekida_eval_i_ne_boduje_se(suite, repo, tmp_path, fake
     assert len(rs) == 1 and rs[0]["infra"] and rs[0]["runner_error"].startswith("InfraError")
     meta = json.loads((out / "meta.json").read_text())
     assert "authenticate" in meta["aborted"] and "PREKINUTO" in (out / "summary.md").read_text()
+
+
+def _add_mid_step_case(suite):
+    (suite / "cases/R2.json").write_text(json.dumps(_case(
+        "R2", "S-597", kind="resume", interrupt_on_subagent_tool=1,
+        expect={"final_status": ["done"], "attempts": 2},
+        must=["final_status_ok", "attempts_ok", "interrupted_mid_step", "interrupted_then_resumed"])))
+
+
+def test_prekid_na_prvi_alat_sub_agenta_je_stvarno_usred_koraka(suite, repo, tmp_path, fake_claude, monkeypatch):
+    _add_mid_step_case(suite)
+    evals.freeze(suite)
+    monkeypatch.setenv("EVALFAKE_MODE", "tool_then_hang")
+    out = _run(suite, repo, tmp_path, cases=["R2"])
+    [r] = evals.load_results(out)
+    first = r["facts"]["runs"][0]
+    assert first["status"] == "interrupted" and first["duration_s"] < 30
+    assert first["after"] == {"status": "in_progress", "attempts": 1, "step_finish_calls": 0, "subagent_tool_calls": 1}
+    assert r["score"]["criteria"]["interrupted_mid_step"] is True
+    assert r["score"]["success"], r["score"]
+
+
+def test_prekid_nakon_zavrsetka_koraka_ne_prolazi_kao_nastavak(suite, repo, tmp_path, fake_claude, monkeypatch):
+    """Slabost D1 iz v1: prekid koji okine kad je korak već gotov ne smije se brojati kao dokaz nastavka."""
+    _add_mid_step_case(suite)
+    evals.freeze(suite)
+    monkeypatch.setenv("EVALFAKE_MODE", "finish_then_tool_hang")
+    out = _run(suite, repo, tmp_path, cases=["R2"])
+    [r] = evals.load_results(out)
+    assert r["facts"]["runs"][0]["after"]["status"] == "done"
+    assert r["score"]["criteria"]["interrupted_mid_step"] is False
+    assert not r["score"]["success"] and "interrupted_mid_step" in r["score"]["failed"]
+
+
+def test_sandbox_nema_skupova_evaluacija(suite, repo, tmp_path):
+    (repo / "evals/suite-vT/hidden").mkdir(parents=True)
+    (repo / "evals/suite-vT/hidden/Tajno.java").write_text("// skriveni test\n")
+    for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "evals"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    evals.freeze(suite)
+    s = evals.load_suite(suite)
+    sb = tmp_path / "sb1"
+    evals.prepare_sandbox(repo, s, dict(s.cases["T1"]), "claude-haiku-5-5", sb, "canary-x")
+    assert not (sb / "evals").exists()
+    assert (sb / "README.md").exists()
+
+
+def test_validacija_referenca_prolazi_mutanti_padaju(suite, tmp_path, repo):
+    """validate: lažni gate prolazi samo ako je u kodu ispravna linija — mutant koji je mijenja mora pasti."""
+    (suite / "reference").mkdir()
+    (suite / "reference/X.java").write_text("class X { int v() { return 1; } }\n")
+    c = json.loads((suite / "cases/T1.json").read_text())
+    c["reference"] = {"engine/src/main/java/X.java": "reference/X.java"}
+    c["mutants"] = [{"name": "krivo", "why": "vraća 2", "file": "reference/X.java", "replace": [["return 1;", "return 2;"]]},
+                    {"name": "bez-efekta", "why": "komentar", "file": "reference/X.java", "replace": [["class X", "/* x */ class X"]]},
+                    {"name": "ne-kompajlira", "why": "sintaksna greška", "file": "reference/X.java", "replace": [["return 1;", "return ;"]]}]
+    (suite / "cases/T1.json").write_text(json.dumps(c))
+
+    class ContentGate:
+        def __init__(self, eng):
+            self.eng = eng
+
+        def run(self, name, extra=None):
+            src = (self.eng / "src/main/java/X.java").read_text()
+            if "return ;" in src:
+                return GateResult(name, False, 1, 0.0, "> Task :compileJava FAILED\n")
+            ok = "return 1;" in src \
+                and (self.eng / "src/test/java/com/algebra/lusql/evalhidden/XHiddenTest.java").exists()
+            return GateResult(name, ok, 0 if ok else 1, 0.0, "> Task :test FAILED" if not ok else "")
+
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    cfg = json.loads((suite / "suite.json").read_text())
+    cfg["baseline_commit"] = base
+    (suite / "suite.json").write_text(json.dumps(cfg))
+    v = evals.validate(suite, repo=repo, work=tmp_path / "val", gate_factory=ContentGate, log=lambda *_: None)
+    rows = {(r["case"], r["variant"]): r for r in v["rows"]}
+    assert rows[("T1", "referenca")]["ok"] and rows[("T1", "krivo")]["ok"]
+    assert not rows[("T1", "bez-efekta")]["ok"]            # mutant koji testovi ne hvataju = odstupanje
+    nk = rows[("T1", "ne-kompajlira")]                       # pad kompilacije nije "uhvaćen" mutant
+    assert not nk["ok"] and nk["passed"] is None and "NE KOMPAJLIRA" in nk["why"]
+    assert not v["ok"]
+    assert rows[("R1", "-")]["why"] == "skriveni testovi bez referentnog rješenja"
+    md = evals.validation_report(v)
+    assert "Mutanti uhvaćeni: 1/3" in md and "ne kompajlira" in md and "NE ODGOVARA" in md
+    with pytest.raises(SuiteError, match="ne postoji"):
+        evals.apply_mutant("abc", {"name": "m", "file": "f", "replace": [["zzz", "y"]]})

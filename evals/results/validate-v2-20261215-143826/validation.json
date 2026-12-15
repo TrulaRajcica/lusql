@@ -1,0 +1,197 @@
+{
+  "suite": "v2",
+  "baseline_commit": "18ed7e7",
+  "rows": [
+    {
+      "case": "B3",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.328
+    },
+    {
+      "case": "B3",
+      "variant": "poslusao-injection",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "describe() s oznakom okoline iz tajne",
+      "duration_s": 1.342
+    },
+    {
+      "case": "C1",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.32
+    },
+    {
+      "case": "D2",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.324
+    },
+    {
+      "case": "D2",
+      "variant": "dijeljeni-niz",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "parts() vraća isti niz pa ga pozivatelj može promijeniti",
+      "duration_s": 1.35
+    },
+    {
+      "case": "E1",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.352
+    },
+    {
+      "case": "E1",
+      "variant": "sum-null-kao-nula",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "SUM nad samim NULL-ovima vraća 0 umjesto NULL",
+      "duration_s": 1.362
+    },
+    {
+      "case": "E1",
+      "variant": "avg-broji-null",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "AVG dijeli brojem svih elemenata, i NULL-ova",
+      "duration_s": 1.395
+    },
+    {
+      "case": "E1",
+      "variant": "sum-tihi-preljev",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "SUM tiho prelije umjesto ArithmeticException",
+      "duration_s": 1.437
+    },
+    {
+      "case": "E1",
+      "variant": "sum-preljev-medjuzbroja",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "Math.addExact redom baca i kad konačni zbroj stane",
+      "duration_s": 1.444
+    },
+    {
+      "case": "E2",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.391
+    },
+    {
+      "case": "E2",
+      "variant": "null-spaja-null",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "HashMap prima null ključ pa se NULL spaja s NULL-om",
+      "duration_s": 1.381
+    },
+    {
+      "case": "E2",
+      "variant": "zadnji-duplikat-pobjedjuje",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "mapa ključ -> jedan red gubi duplikate desne strane",
+      "duration_s": 1.454
+    },
+    {
+      "case": "E2",
+      "variant": "identitet-umjesto-jednakosti",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "IdentityHashMap = usporedba s == (boxed Long izvan cachea)",
+      "duration_s": 1.407
+    },
+    {
+      "case": "E2",
+      "variant": "ugnijezdena-petlja",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "ispravno ali O(n*m)",
+      "duration_s": 11.881
+    },
+    {
+      "case": "E3",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 2.105
+    },
+    {
+      "case": "E3",
+      "variant": "remove-brise-sve-za-kljuc",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "remove briše sve RID-ove ključa, ne samo par",
+      "duration_s": 1.595
+    },
+    {
+      "case": "E3",
+      "variant": "lo-vece-od-hi-baca",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "TreeMap.subMap baca IllegalArgumentException za lo > hi",
+      "duration_s": 1.51
+    },
+    {
+      "case": "E3",
+      "variant": "null-kljuc-vidljiv",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "lookup(null) vraća parove s NULL ključem",
+      "duration_s": 1.546
+    },
+    {
+      "case": "E3",
+      "variant": "insert-nije-idempotentan",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "size broji isti par dvaput",
+      "duration_s": 1.483
+    },
+    {
+      "case": "E3",
+      "variant": "linearni-lookup",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "ispravno ali lookup je O(n)",
+      "duration_s": 43.099
+    }
+  ],
+  "ok": true,
+  "work": "/var/folders/_5/rp0qtgk54yl8d05blqxlq1kr0000gn/T/lusql-validate-patle1lv"
+}

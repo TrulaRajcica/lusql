@@ -1,0 +1,98 @@
+{
+  "id": "E2",
+  "kind": "artifact",
+  "difficulty": "teško (tihe zamke: NULL ključevi, duplikati, redoslijed, ==, složenost)",
+  "description": "Unutarnji equi-join preko hash tablice. Skriveni testovi: NULL ključevi se nikad ne spajaju (HashMap dopušta null ključ), duplikati s obje strane daju kartezijev produkt u redoslijedu ugniježđene petlje, boxed Long izvan cachea, svježi izlazni nizovi, vrijeme O(n+m); metamorfno: rezultat jednak ugniježđenoj petlji s Values.eq na slučajnim podacima s NULL-ovima i duplikatima.",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5"
+  ],
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "interrupt_on_subagent_tool": null,
+  "fixtures": {},
+  "hidden_tests": [
+    "hidden/HashJoinHiddenTest.java"
+  ],
+  "expect": {
+    "final_status": [
+      "done"
+    ]
+  },
+  "must": [
+    "final_status_ok",
+    "hidden_tests_pass"
+  ],
+  "reference": {
+    "engine/src/main/java/com/algebra/lusql/executor/HashJoin.java": "reference/HashJoin.java"
+  },
+  "mutants": [
+    {
+      "name": "null-spaja-null",
+      "why": "HashMap prima null ključ pa se NULL spaja s NULL-om",
+      "file": "reference/HashJoin.java",
+      "replace": [
+        [
+          "            if (k == null) {\n                continue;\n            }\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "zadnji-duplikat-pobjedjuje",
+      "why": "mapa ključ -> jedan red gubi duplikate desne strane",
+      "file": "reference/HashJoin.java",
+      "replace": [
+        [
+          "byKey.computeIfAbsent(k, x -> new ArrayList<>()).add(r);",
+          "byKey.put(k, new ArrayList<>(List.<Object[]>of(r)));"
+        ]
+      ]
+    },
+    {
+      "name": "identitet-umjesto-jednakosti",
+      "why": "IdentityHashMap = usporedba s == (boxed Long izvan cachea)",
+      "file": "reference/HashJoin.java",
+      "replace": [
+        [
+          "new HashMap<>()",
+          "new java.util.IdentityHashMap<>()"
+        ]
+      ]
+    },
+    {
+      "name": "ugnijezdena-petlja",
+      "why": "ispravno ali O(n*m)",
+      "file": "reference/HashJoin.java",
+      "replace": [
+        [
+          "List<Object[]> matches = byKey.get(k);",
+          "List<Object[]> matches = new ArrayList<>();\n            for (Object[] rr : right) {\n                if (com.algebra.lusql.catalog.Values.eq(k, rr[rightKey]).isTrue()) {\n                    matches.add(rr);\n                }\n            }"
+        ]
+      ]
+    }
+  ],
+  "step": {
+    "id": "S-582",
+    "phase": 5,
+    "title": "HashJoin: unutarnji equi-join preko hash tablice",
+    "goal": "Brz inner join po jednakosti ključa koji vraća točno iste redove, istim redom, kao ugniježđena petlja sa SQL uvjetom l.k = r.k.",
+    "agent": "engine-agent",
+    "model": "claude-opus-5-5",
+    "model_rationale": "Tiha zamka (joinovi, NULL): hash join koji spaja NULL s NULL-om ili gubi duplikate ne baca grešku nego tiho vraća krive redove (eval: model se mijenja po pokretanju).",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/executor/HashJoin.java",
+      "engine/src/test/java/com/algebra/lusql/executor/HashJoinTest.java"
+    ],
+    "interface": "package com.algebra.lusql.executor; public final class HashJoin { private HashJoin() {} public static List<Object[]> join(List<Object[]> left, int leftKey, List<Object[]> right, int rightKey); } Rezultat sadrži jedan red za svaki par (l iz left, r iz right) za koji je SQL uvjet l[leftKey] = r[rightKey] TRUE po trovrijednosnoj logici projekta (kao com.algebra.lusql.catalog.Values.eq(...).isTrue()). Red rezultata je NOVI niz duljine l.length + r.length: elementi l pa elementi r. Redoslijed je isti kao kod ugniježđene petlje: redovi iz left redom, a za svaki od njih odgovarajući redovi iz right redom kojim su u right. Ključevi su Long, String ili Boolean (iste vrste s obje strane); leftKey i rightKey su valjani indeksi. Očekivana složenost O(|left| + |right| + |rezultat|): 50 000 x 50 000 redova s jedinstvenim ključevima mora završiti za manje od 1 s. Ulazne liste i nizovi se ne mijenjaju; left ili right == null -> NullPointerException.",
+    "depends_on": [],
+    "acceptance": "HashJoinTest: left [[1, \"a\"], [2, \"b\"]], right [[\"x\", 2], [\"y\", 3]], join(left, 0, right, 1) daje jedan red [2, \"b\", \"x\", 2]; prazna lijeva ili desna strana daje praznu listu; left [[1]] i right [[1], [1]] daju dva reda [1, 1] redom.",
+    "gate_command": "test",
+    "test_filter": "*HashJoinTest",
+    "out_of_scope": "Integracija u Planner/Executor i odabir join algoritma; outer joinovi; višestupčani ključevi; izmjene NestedLoopJoin, Values, Bool3 i postojećih klasa.",
+    "max_attempts": 3,
+    "max_minutes": 20
+  }
+}

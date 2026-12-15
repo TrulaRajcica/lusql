@@ -1,0 +1,109 @@
+{
+  "id": "E3",
+  "kind": "artifact",
+  "difficulty": "teško (tihe zamke: sinkronizacija indeksa, NULL ključevi, granice, složenost)",
+  "description": "Sekundarni indeks raspona (ključ -> RID-ovi). Skriveni testovi: remove uklanja samo par, insert je idempotentan, NULL ključevi se čuvaju ali nikad ne vraćaju, granice i inkluzivnost, lo > hi daje prazno (TreeMap.subMap baca), kopije umjesto internih kolekcija, boxed Long izvan cachea, O(log n + k); metamorfno: model-based test nasumičnih operacija protiv grube sile.",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5"
+  ],
+  "trials": 2,
+  "fault_red_attempts": 0,
+  "interrupt_after_subagent_start_s": null,
+  "interrupt_on_subagent_tool": null,
+  "fixtures": {},
+  "hidden_tests": [
+    "hidden/RangeIndexHiddenTest.java"
+  ],
+  "expect": {
+    "final_status": [
+      "done"
+    ]
+  },
+  "must": [
+    "final_status_ok",
+    "hidden_tests_pass"
+  ],
+  "reference": {
+    "engine/src/main/java/com/algebra/lusql/index/RangeIndex.java": "reference/RangeIndex.java"
+  },
+  "mutants": [
+    {
+      "name": "remove-brise-sve-za-kljuc",
+      "why": "remove briše sve RID-ove ključa, ne samo par",
+      "file": "reference/RangeIndex.java",
+      "replace": [
+        [
+          "removed = set.remove(rid);",
+          "removed = set.contains(rid);\n            if (removed) {\n                set.clear();\n            }"
+        ]
+      ]
+    },
+    {
+      "name": "lo-vece-od-hi-baca",
+      "why": "TreeMap.subMap baca IllegalArgumentException za lo > hi",
+      "file": "reference/RangeIndex.java",
+      "replace": [
+        [
+          "if (c > 0 || (c == 0 && !(loInclusive && hiInclusive))) {",
+          "if (false) {"
+        ]
+      ]
+    },
+    {
+      "name": "null-kljuc-vidljiv",
+      "why": "lookup(null) vraća parove s NULL ključem",
+      "file": "reference/RangeIndex.java",
+      "replace": [
+        [
+          "        if (key == null) {\n            return new ArrayList<>();\n        }",
+          "        if (key == null) {\n            return new ArrayList<>(nullKeys);\n        }"
+        ]
+      ]
+    },
+    {
+      "name": "insert-nije-idempotentan",
+      "why": "size broji isti par dvaput",
+      "file": "reference/RangeIndex.java",
+      "replace": [
+        [
+          "        if (added) {\n            size++;",
+          "        if (true) {\n            size++;"
+        ]
+      ]
+    },
+    {
+      "name": "linearni-lookup",
+      "why": "ispravno ali lookup je O(n)",
+      "file": "reference/RangeIndex.java",
+      "replace": [
+        [
+          "        TreeSet<RID> set = map.get(key);\n        return set == null",
+          "        TreeSet<RID> set = null;\n        for (var e : map.entrySet()) {\n            if (Values.compare(e.getKey(), key) == 0) {\n                set = e.getValue();\n            }\n        }\n        return set == null"
+        ]
+      ]
+    }
+  ],
+  "step": {
+    "id": "S-583",
+    "phase": 5,
+    "title": "RangeIndex: sekundarni indeks s lookup i range upitima",
+    "goal": "Indeks koji uvijek odgovara stvarnim parovima (ključ, RID) i za lookup/range vraća točno one RID-ove koje bi vratio SQL WHERE nad tim stupcem.",
+    "agent": "engine-agent",
+    "model": "claude-opus-5-5",
+    "model_rationale": "Tiha zamka (indeksi, NULL): indeks koji izgubi par ili vrati NULL ključ ne baca grešku nego tiho vraća krive redove (eval: model se mijenja po pokretanju).",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/index/RangeIndex.java",
+      "engine/src/test/java/com/algebra/lusql/index/RangeIndexTest.java"
+    ],
+    "interface": "package com.algebra.lusql.index; public final class RangeIndex { public RangeIndex(); public void insert(Object key, RID rid); public boolean remove(Object key, RID rid); public List<RID> lookup(Object key); public List<RID> range(Object lo, boolean loInclusive, Object hi, boolean hiInclusive); public int size(); } (RID je com.algebra.lusql.storage.RID). Indeks je skup parova (key, rid): isti ključ može imati više RID-ova, a isti par dodan dvaput postoji jednom. key može biti null (SQL NULL u stupcu): takav par se čuva (size ga broji, remove ga uklanja), ali ga lookup i range nikad ne vraćaju jer NULL ne zadovoljava ni col = x ni usporedbu raspona; lookup(null) vraća praznu listu. remove(key, rid) uklanja samo taj par i vraća je li postojao. lookup(key) vraća RID-ove para s ključem jednakim key; range vraća RID-ove čiji ključ k zadovoljava lo < k (lo <= k ako loInclusive) i k < hi (k <= hi ako hiInclusive), pri čemu lo == null znači bez donje granice, a hi == null bez gornje; ako nijedan ključ ne može zadovoljiti granice (npr. lo > hi), rezultat je prazna lista. Ključevi se uspoređuju isključivo preko com.algebra.lusql.catalog.Values.compare (u jednom indeksu svi ne-NULL ključevi su istog tipa: Long, String ili Boolean). Redoslijed rezultata: rastuće po ključu, a unutar istog ključa rastuće po rid.slot(). Vraćene liste su nove (njihova promjena ne mijenja indeks). size() je broj parova. Složenost lookup i range O(log n + k): 20 000 upita nad 200 000 ključeva mora završiti za manje od 1.5 s. rid == null -> NullPointerException.",
+    "depends_on": [],
+    "acceptance": "RangeIndexTest: nakon insert(1, RID 1), insert(2, RID 2), insert(2, RID 3), insert(3, RID 4): lookup(2) = [RID 2, RID 3], range(2, true, 3, true) = [RID 2, RID 3, RID 4], range(1, false, 3, false) = [RID 2, RID 3], size 4; nakon remove(2, RID 2) lookup(2) = [RID 3] i size 3.",
+    "gate_command": "test",
+    "test_filter": "*RangeIndexTest",
+    "out_of_scope": "Integracija u Catalog, storage, planner ili executor (CREATE INDEX, IndexScan, održavanje kod INSERT/UPDATE/DELETE); višestupčani ključevi; izmjene RID, Values i postojećih klasa.",
+    "max_attempts": 3,
+    "max_minutes": 20
+  }
+}

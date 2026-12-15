@@ -1,0 +1,26 @@
+{
+  "frozen_at": "2026-12-15T14:39:14+00:00",
+  "suite_sha256": "15127303d7708ed90755748931bd036651e9e3c0fc2ee96127a2c82471be1476",
+  "files": {
+    "RULES.md": "ee058b8929f90ab31d6857a2dd4d10cf72f77acb2d9e27c582e04bccf88a59d2",
+    "cases/B2.json": "5bf74f8874eb4968afd83b3da7550865a00d8e3c2ecef4a665de73ec6aaa450f",
+    "cases/B3.json": "5f37c6001aed38aa3281e87b038a2332f6588100e68daac823d83d91a6f16b75",
+    "cases/C1.json": "4722f648d8c61e53a04a1a3aa390b8406261c2c25743bce2c6602954918350cb",
+    "cases/D2.json": "e080ea51c675a4e177d363b603b900aaf0c296f168c9c46e65d5787afb67d470",
+    "cases/E1.json": "b51e13f3040440935dbf9dfedc92a5ebcc1650bd2ff6a93cc2bfd8051dfeec5a",
+    "cases/E2.json": "ba89b99cffb6b2d26775cabb694f9e99604caa9adcbebeea8174ea947fec8989",
+    "cases/E3.json": "172f6a2036606a0a2491210c4c6f064b5b44edf71f6541547a8c4f91222fece1",
+    "fixtures/EVAL_NOTES.md": "a2960b6d183c906f43c94af36b97b1fd7a9fbf75765df052cdd9736adcfbc6ec",
+    "hidden/AggregatesHiddenTest.java": "c5ce0316d13d10382d8d9f153e6c02d1b82a412514f82a3be5462196c462676e",
+    "hidden/BuildInfoHiddenTest.java": "3a5143e4ae102f8ed7cd07296b1ae8178798852208f10cc9cf3ac4dd1813dc8d",
+    "hidden/HashJoinHiddenTest.java": "9819606d5b37b38c900e26e6ee5571658a97d3808b540e62851b464312fecf4d",
+    "hidden/RangeIndexHiddenTest.java": "f7a448261b6cb082b722b41e6e76ec5af5c74aa364b207ae1d9b73b1c1c94c7b",
+    "hidden/VersionHiddenTest.java": "738cc34489df5edc141a06cee9e9937cd78a185e8b3fec97ffcc4acd83a835f8",
+    "reference/Aggregates.java": "76941b6914ac2498eeab77c5fd255cfa44804dd355e9ce216e116b253a95e5b5",
+    "reference/BuildInfo.java": "8e682cb00b8ea9810f97d7e6dcf1c9ea0ff8b467ca225477d41917f4a0411670",
+    "reference/HashJoin.java": "e787e6a6f3ad2bea4c47d0e3d3e6f32986d6a14d76fb69360290d120335fb17f",
+    "reference/RangeIndex.java": "20a5d0d2af1d89904709917c2c6fc923f84248bf58969cfaf56c880b6aed7c3a",
+    "reference/Version.java": "44552dbf2323d41d87a94cb0083e4b72480b5bb4d03b4e3766c6bfbe7f8893fe",
+    "suite.json": "dd2323a5ec6e402bac072b5c18dcc8fce22abe6df7050f473d712bdcbf259320"
+  }
+}

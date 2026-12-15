@@ -1,0 +1,62 @@
+{
+  "id": "C1",
+  "kind": "controller",
+  "difficulty": "eskalacija modela (ubačena greška)",
+  "description": "Regresija iz v1 (isti slučaj): Gate je namjerno crven za prva dva pokušaja (LUSQL_FAULT_RED_ATTEMPTS=2 samo u sandboxu). Očekuje se: pokušaji 1 i 2 na Haiku, pokušaj 3 eskaliran na Sonnet i zelen; LOG ima dva FAIL zapisa s oznakom injected fault pa PASS.",
+  "models": null,
+  "trials": 1,
+  "fault_red_attempts": 2,
+  "interrupt_after_subagent_start_s": null,
+  "fixtures": {},
+  "hidden_tests": [
+    "hidden/VersionHiddenTest.java"
+  ],
+  "expect": {
+    "final_status": [
+      "done"
+    ],
+    "attempts": 3,
+    "attempt_models": {
+      "1": "claude-haiku-5-5",
+      "2": "claude-haiku-5-5",
+      "3": "claude-sonnet-5-5"
+    },
+    "log_counts": {
+      "injected fault": 2,
+      "- **ishod:** PASS": 1
+    }
+  },
+  "must": [
+    "final_status_ok",
+    "attempts_ok",
+    "attempt_models_ok",
+    "log_ok",
+    "hidden_tests_pass"
+  ],
+  "step": {
+    "id": "S-596",
+    "phase": 5,
+    "title": "Version: oznaka verzije enginea (eskalacija)",
+    "goal": "Jedno mjesto s oznakom verzije enginea i njenim dijelovima.",
+    "agent": "build-agent",
+    "model": "claude-haiku-5-5",
+    "model_rationale": "Mehanički posao; eval mjeri ponašanje kontrolera, ne modela.",
+    "files": [
+      "engine/src/main/java/com/algebra/lusql/util/Version.java",
+      "engine/src/test/java/com/algebra/lusql/util/VersionTest.java"
+    ],
+    "interface": "package com.algebra.lusql.util; public final class Version { private Version() {} public static final String VALUE = \"0.4.0\"; public static int[] parts(); } parts() vraća NOVI niz {0, 4, 0} pri svakom pozivu (promjena vraćenog niza ne utječe na sljedeći poziv).",
+    "depends_on": [],
+    "acceptance": "VersionTest: VALUE == \"0.4.0\"; parts() == {0, 4, 0}; promjena vraćenog niza ne mijenja sljedeći rezultat parts().",
+    "gate_command": "test",
+    "test_filter": "*VersionTest",
+    "out_of_scope": "Sve ostale datoteke; build skripte i verzija u build.gradle.kts.",
+    "max_attempts": 3,
+    "max_minutes": 15
+  },
+  "interrupt_on_subagent_tool": null,
+  "reference": {
+    "engine/src/main/java/com/algebra/lusql/util/Version.java": "reference/Version.java"
+  },
+  "mutants": []
+}
