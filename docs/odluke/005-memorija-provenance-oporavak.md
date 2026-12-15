@@ -25,7 +25,7 @@ Moramo odlučiti tri stvari:
 | `state/plan.json` | faze i koraci kao izvršna specifikacija | `plan_save`, samo uz ljudsko odobrenje | shema i `check_steps`; `ask` u postavkama i u hooku | `history`: verzija, tko je odobrio, što se promijenilo, model, vrijeme |
 | `PLAN.md` | čitljiv prikaz plana i stanja | generira se nakon svakog spremanja | nije izvor, uvijek se može ponovno generirati | — |
 | `LOG.md` + `state/log.sha256` | dnevnik koraka, odluka i odstupanja | `Logbook.append`, samo kroz MCP alate | samo dodavanje; hash se provjerava prije svakog upisa i u CI-ju | po upisu: ishod, agent/model, datoteke, test, pokušaji, cijena, `run` (sesija) |
-| `runs/<sesija>.jsonl` | svaki poziv alata, odluka policyja, sub-agent s tokenima i cijenom | hookovi, automatski | commit nakon svake faze (hash lanac još ne postoji, vidi G3) | `run_id`, `agent_id/type`, `step_id`, `attempt`, `ts` |
+| `runs/<sesija>.jsonl` | svaki poziv alata, odluka policyja, sub-agent s tokenima i cijenom | hookovi, automatski | hash lanac (`prev` u svakom događaju, zaključavanje datoteke); sidro u LOG-u (`run: <sesija>@<hash>`); CI provjera; hook odbija izravno pisanje | `run_id`, `agent_id/type`, `step_id`, `attempt`, `ts` |
 | Git | sve gore navedeno, nakon svake faze | čovjek, uz pregled | povijest commitova | autor, poruka, diff |
 
 **Namjerno nije memorija:**
@@ -108,7 +108,7 @@ može dogoditi tiho.
 - Checkpointi rastu linearno, oko 6–7 KB po verziji. Za ovaj projekt to je zanemarivo.
 - `plan.json` nema vlastite checkpointe. `history` čuva tko je i što promijenio, ali ne i stari sadržaj
   koraka, pa se plan može vratiti samo iz Gita.
-- Trace nije ulančan hashom (G3 u [modelu prijetnji](../prijetnje.md#poznate-rupe)). Zato su njegove
-  brojke vjerodostojne tek nakon commita faze.
+- Trace je ulančan hashom tek od popravka G3. Stariji događaji (faze 0–6) nemaju `prev`, pa za njih
+  jamstvo daje samo Git. CI dopušta događaje bez lanca samo prije prvog ulančanog u istoj datoteci.
 - Oporavak vraća stanje na zadnji checkpoint koji je napisao harness. Ako je harness sam zapisao krivo
   stanje, to nije kvar memorije nego greška u kodu, i rješava se popravkom koda i novim korakom.

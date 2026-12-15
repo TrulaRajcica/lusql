@@ -28,6 +28,7 @@ from .evals import SuiteError, load_results, load_suite, thresholds
 from .logbook import Logbook, LogTamperedError
 from .plan import PlanError, PlanStore, check_steps
 from .state import StateStore
+from .trace import line_hash, verify_chain
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -127,20 +128,27 @@ def check_secrets(root: Path) -> str:
 
 
 def check_traces(root: Path) -> str:
-    n = 0
+    """Svaki trace je ispravan JSONL s neprekinutim hash lancem, a svako sidro iz LOG-a postoji u svom traceu."""
+    n = chained = 0
+    hashes: dict[str, set[str]] = {}
     for p in sorted((root / "runs").glob("*.jsonl")):
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip():
+        lines = p.read_text(encoding="utf-8").splitlines()
+        total, ch, err = verify_chain(lines)
+        if err:
+            raise CheckFailed(f"{p.name}: {err}")
+        n, chained = n + total, chained + ch
+        hashes[p.stem] = {line_hash(l) for l in lines if l.strip()}
+    anchors = 0
+    log = root / "LOG.md"
+    for m in re.finditer(r"^- \*\*run:\*\* (.+)$", log.read_text(encoding="utf-8") if log.exists() else "", re.M):
+        for tok in m.group(1).split(","):
+            run, _, h = tok.strip().partition("@")
+            if not h:
                 continue
-            try:
-                json.loads(line)
-            except json.JSONDecodeError as e:
-                # zadnji red datoteke koja se upravo piše smije biti nedovršen
-                if i == len(p.read_text(encoding="utf-8").splitlines()):
-                    continue
-                raise CheckFailed(f"{p.name}:{i} nije ispravan JSON: {e}") from e
-            n += 1
-    return f"{n} događaja u trace datotekama je ispravan JSON"
+            anchors += 1
+            if not any(x.startswith(h) for x in hashes.get(run, ())):
+                raise CheckFailed(f"sidro {run}@{h} iz LOG.md ne postoji u runs/{run}.jsonl — trace je mijenjan ili nedostaje")
+    return f"{n} događaja ispravan JSON, {chained} u hash lancu, {anchors} sidara iz LOG-a potvrđeno"
 
 
 def check_suites(root: Path) -> str:

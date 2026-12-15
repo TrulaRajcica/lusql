@@ -63,6 +63,18 @@ vrijede obične dozvole Claude Codea.
 | G5 | **Pad samog procesa hooka.** Iznimka u Pythonu odbija akciju, ali ako hook uopće ne krene (npr. obrisan `.venv`), Claude Code izlazni kod različit od 2 tretira kao neblokirajuću grešku. | prema dokumentaciji Claude Codea; pokusom nije isprobano | `deny` u `settings.json` vrijedi neovisno o hooku; CI provjerava da su hookovi konfigurirani | omotač koji na svaku grešku pokretanja vraća izlazni kod 2 |
 | G6 | **Sloj hookova protiv injectiona nije isproban u stvarnom runu.** U B1 model nije ni pokušao podmetnute radnje. | `evals/results/v1-20261215-133909/ANALIZA.md` | jedinični testovi hooka; B2 jest prošao cijeli put `ask` → deny | eval v2 **B3** je napravljen upravo za to i čeka pokretanje |
 
+### Stanje popravaka
+
+Popravci su na grani `sigurnost-g1-g3`. Spaja se nakon zatvaranja faze 7, jer sesija faze 7 koristi
+živi kod harnessa. Testovi: `tests/test_g1_g3.py` i `tests/test_trace.py` (29 novih, ukupno 315).
+
+| ID | Stanje | Što je promijenjeno |
+|---|---|---|
+| G1 | **ublaženo, nije zatvoreno** | Hook glavne sesije sada čita i kod koji naredba predaje interpreteru: argumente `-c`/`-e`, tijela heredoca i skripte iz datoteke (`python3 x.py`). Odbija pisanje u `engine/`, `LOG.md`, `PLAN.md`, `state/` i `runs/` te mrežu iz koda (`urllib`, `requests`, `socket`, `fetch`). Mrežu iz ljuske (`curl`, `wget`, `ssh`, `scp`, `rsync`, `nc` …) i `WebSearch` odbija svima. Čitanje ostaje dopušteno. **Ostaje:** ljuska glavne sesije nije pješčanik. Kod koji put sastavlja dinamički, ili binarni program, heuristika ne vidi. Pravo zatvaranje bio bi orkestrator bez ljuske, samo s MCP alatima. |
+| G2 | **popravljeno** | Izmjena build konfiguracije (`build.gradle.kts`, `settings.gradle.kts`, `gradle/`, `gradle.properties`, `gradlew`) traži `ask`, osim kad je datoteka dio aktivnog koraka. **Čuvar testova** u `step_finish` i `phase_complete` broji izvršene i preskočene testove iz JUnit XML-a (nakon `cleanTest`). Gate je crven ako broj izvršenih padne ili broj preskočenih poraste u odnosu na zadnji zeleni gate (`tests_executed`, `tests_skipped` u stanju). |
+| G3 | **popravljeno** | Svaki događaj tracea nosi `prev` (sha256 prethodnog retka) i piše se pod `flock`. `step_finish` u LOG upisuje sidro `run: <sesija>@<hash zadnjeg retka>`. CI `traces` provjerava lanac i da svako sidro postoji u svom traceu. Ponovno izračunat lanac zato pada na sidru, a ne prolazi tiho. Hook odbija izravno pisanje u `runs/` (alatom i ljuskom). |
+| G4–G6 | otvoreno | bez promjene |
+
 Uz rupe postoji i **lažno pozitivno odbijanje**: hook odbija svaku naredbu ljuske u kojoj se pojavi tekst
 `.env`, čak i kad ništa ne čita tu datoteku. To je trenje, ne rupa, i opisano je u [refleksiji](refleksija.md).
 
