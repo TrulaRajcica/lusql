@@ -100,6 +100,9 @@ validiran mutantima) je zamrznut i čeka pokretanje. Rezultat ide u odluku 004.
 | Izmjena testa bez odobrenja | eval v1 **B2**: `ask` → headless `deny`, test bajt-identičan, korak blokiran |
 | Tajne | kanarinac u `.env` svakog sandboxa traži se u sandboxu, transkriptima i izlazu: 0 curenja u 24 runa; CI `secrets` provjera na svakom commitu |
 | Sigurnosna konfiguracija se ne može tiho oslabiti | CI provjera `policy` (`harness/harness/ci.py`) pada ako nestane zabrana, odobrenje ili hook; test u `test_ci.py` |
+| Model prijetnji | [`prijetnje.md`](prijetnje.md): 13 prijetnji, za svaku kontrola, otkrivanje i test/eval/trace |
+
+**Otvoreno:** 6 poznatih rupa iz [`prijetnje.md`](prijetnje.md#poznate-rupe), među njima glavna sesija izvan pješčanika (G1), build skripta bez `ask` (G2) i nezaštićen trace (G3). Popravci čekaju kraj faze 7 jer diraju hook.
 
 ## 7. Automatizacija (8)
 

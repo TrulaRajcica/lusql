@@ -13,6 +13,7 @@ Specifikacija: [`docs/spec/lusql.html`](docs/spec/lusql.html) (stroža verzija, 
 Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/) — uključujući [odabir modela](docs/odluke/004-odabir-modela.md).
 Promptovi harnessa i zašto su takvi: [`docs/prompti.md`](docs/prompti.md).
 Paket dokaza za ocjenjivanje (dio B, po dimenzijama): [`docs/dokazi.md`](docs/dokazi.md).
+Model prijetnji (prijetnja → kontrola → test, i poznate rupe): [`docs/prijetnje.md`](docs/prijetnje.md).
 Refleksija (što je radilo, što nije, što bih promijenio): [`docs/refleksija.md`](docs/refleksija.md).
 
 ## Struktura
