@@ -10,7 +10,8 @@ Dva dijela:
    `harness/` (MCP server, hookovi, policy, stanje, LOG, trace) provode pravila u kodu.
 
 Specifikacija: [`docs/spec/lusql.html`](docs/spec/lusql.html) (stroža verzija, po njoj radimo).
-Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/).
+Odluke i obrazloženja: [`docs/odluke/`](docs/odluke/) — uključujući [odabir modela](docs/odluke/004-odabir-modela.md).
+Promptovi harnessa i zašto su takvi: [`docs/prompti.md`](docs/prompti.md).
 
 ## Struktura
 
