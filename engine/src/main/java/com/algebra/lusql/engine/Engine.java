@@ -18,25 +18,113 @@ import com.algebra.lusql.parser.ParseException;
 import com.algebra.lusql.parser.Parser;
 import com.algebra.lusql.storage.InMemoryStorage;
 import com.algebra.lusql.storage.StorageException;
+import com.algebra.lusql.catalog.CatalogSink;
+import com.algebra.lusql.catalog.IndexDef;
+import com.algebra.lusql.storage.persist.BufferPool;
+import com.algebra.lusql.storage.persist.CatalogFile;
+import com.algebra.lusql.storage.persist.PersistentStorage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /** Uska fasada: parser -> analyzer -> executor. Jedina površina koju koriste CLI/UI. */
-public final class Engine {
+public final class Engine implements AutoCloseable {
+
+    public static final int DEFAULT_POOL_PAGES = 64;
 
     private final Catalog catalog;
     private final Analyzer analyzer;
     private final Executor executor;
     private final Planner planner;
+    private final PersistentStorage persistent; // null za in-memory
+    private final BufferPool pool;              // null za in-memory
+    private boolean closed;
 
     public Engine() {
-        this.catalog = new Catalog();
-        IndexedStorage storage = new IndexedStorage(catalog, new InMemoryStorage(catalog));
+        this(new Catalog(), null, null, null, null);
+    }
+
+    private Engine(Catalog catalog, IndexedStorage storage, PersistentStorage persistent,
+            BufferPool pool, CatalogSink sink) {
+        this.catalog = catalog;
+        IndexedStorage st = storage != null ? storage
+                : new IndexedStorage(catalog, new InMemoryStorage(catalog));
+        this.persistent = persistent;
+        this.pool = pool;
         this.analyzer = new Analyzer(catalog);
-        this.executor = new Executor(catalog, storage);
-        this.planner = new Planner(catalog, storage);
+        this.executor = sink == null ? new Executor(catalog, st) : new Executor(catalog, st, sink);
+        this.planner = new Planner(catalog, st);
+    }
+
+    /** Otvara bazu: catalog -> stranice na zahtjev -> rebuild indeksa iz definicija. */
+    public static Engine open(Path dir, int poolPages) {
+        if (poolPages < 1) {
+            throw new IllegalArgumentException("buffer pool capacity must be >= 1");
+        }
+        PersistentStorage persistent = null;
+        try {
+            try {
+                Files.createDirectories(dir);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            Catalog catalog = CatalogFile.load(dir);
+            BufferPool pool = new BufferPool(poolPages);
+            persistent = new PersistentStorage(dir, catalog, pool);
+            IndexedStorage storage = new IndexedStorage(catalog, persistent);
+            for (String t : catalog.tableNames()) {
+                for (IndexDef def : catalog.indexes(t)) {
+                    storage.createIndex(def);
+                }
+            }
+            return new Engine(catalog, storage, persistent, pool, CatalogFile.sink(dir));
+        } catch (RuntimeException e) {
+            if (persistent != null) {
+                try {
+                    persistent.close();
+                } catch (RuntimeException suppressed) {
+                    e.addSuppressed(suppressed);
+                }
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (persistent != null) {
+            persistent.close();
+        }
+    }
+
+    public Optional<BufferPool> bufferPool() {
+        return Optional.ofNullable(pool);
+    }
+
+    public String stats() {
+        if (pool == null) {
+            return "buffer pool: none (in-memory storage)";
+        }
+        return "buffer pool: capacity=" + pool.capacity() + " resident=" + pool.residentCount()
+                + " max_resident=" + pool.maxResidentCount() + " hits=" + pool.hits()
+                + " misses=" + pool.misses() + " evictions=" + pool.evictions();
+    }
+
+    private void ensureOpen() {
+        if (closed && persistent != null) {
+            throw new IllegalStateException("engine closed");
+        }
     }
 
     public Result execute(String sql) {
+        ensureOpen();
         try {
             return executor.execute(analyzer.analyze(Parser.parse(sql)));
         } catch (ParseException | AnalysisException | CatalogException | StorageException e) {
@@ -46,6 +134,7 @@ public final class Engine {
 
     /** Stablo plana za SELECT; ne mijenja podatke ni catalog. */
     public String explain(String sql) {
+        ensureOpen();
         try {
             Statement stmt = Parser.parse(sql);
             if (!(stmt instanceof SelectStmt)) {

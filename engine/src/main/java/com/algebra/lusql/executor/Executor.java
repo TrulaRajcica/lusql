@@ -10,6 +10,7 @@ import com.algebra.lusql.analyzer.BoundSelect;
 import com.algebra.lusql.analyzer.BoundStatement;
 import com.algebra.lusql.analyzer.BoundUpdate;
 import com.algebra.lusql.catalog.Catalog;
+import com.algebra.lusql.catalog.CatalogSink;
 import com.algebra.lusql.index.IndexedStorage;
 import com.algebra.lusql.planner.Planner;
 import com.algebra.lusql.storage.RID;
@@ -20,16 +21,30 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
-/** Izvršava analizirane naredbe kroz Catalog i StorageEngine. Ne ponavlja validaciju. */
+/**
+ * Izvršava analizirane naredbe kroz Catalog i StorageEngine. Ne ponavlja validaciju.
+ *
+ * <p>DDL je "catalog first": nakon uspješne promjene Cataloga poziva se {@link CatalogSink}
+ * (trajna shema), a tek zatim se mijenja pohrana redova. DROP TABLE zato prvo zaboravlja
+ * tablicu u Catalogu i na disku, pa tek onda briše pohranu (prekid ostavlja samo siroče).
+ * DML i SELECT nikad ne zovu sink. Iznimka iz {@code sink.save} se propušta bez rollbacka
+ * Cataloga: I/O greška pri zapisu sheme je fatalna.
+ */
 public final class Executor {
 
     private final Catalog catalog;
     private final StorageEngine storage;
+    private final CatalogSink sink;
     private final Planner planner;
 
     public Executor(Catalog catalog, StorageEngine storage) {
+        this(catalog, storage, CatalogSink.NONE);
+    }
+
+    public Executor(Catalog catalog, StorageEngine storage, CatalogSink sink) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.storage = Objects.requireNonNull(storage, "storage");
+        this.sink = Objects.requireNonNull(sink, "sink");
         this.planner = new Planner(this.catalog, this.storage);
     }
 
@@ -37,18 +52,21 @@ public final class Executor {
         return switch (stmt) {
             case BoundCreateTable c -> {
                 catalog.create(c.schema());
+                sink.save(catalog);
                 storage.createTable(c.schema().name());
                 yield Result.ok();
             }
             case BoundDropTable d -> {
                 if (d.exists()) {
-                    storage.dropTable(d.table());
                     catalog.drop(d.table());
+                    sink.save(catalog);
+                    storage.dropTable(d.table());
                 }
                 yield Result.ok();
             }
             case BoundAlterAddColumn a -> {
                 catalog.addColumn(a.table(), a.column());
+                sink.save(catalog);
                 yield Result.ok();
             }
             case BoundInsert i -> {
@@ -65,6 +83,7 @@ public final class Executor {
                     throw new IllegalStateException("indexes require IndexedStorage");
                 }
                 catalog.createIndex(c.def());
+                sink.save(catalog);
                 indexed.createIndex(c.def()); // backfill
                 yield Result.ok();
             }

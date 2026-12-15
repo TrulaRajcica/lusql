@@ -79,9 +79,11 @@ public final class Repl {
                 out.println(".tables          list tables");
                 out.println(".schema <table>  show table definition");
                 out.println(".plan <select>   show query plan");
-                out.println(".help            show this help");
+                out.println(".stats           show buffer pool statistics");
+                out.println(".help           show this help");
                 out.println(".exit            quit");
             }
+            case ".stats" -> out.println(engine.stats());
             case ".plan" -> out.println(ScriptRunner.plan(engine, stripped.substring(5)));
             case ".tables" -> {
                 List<String> names = engine.tableNames();

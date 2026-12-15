@@ -774,3 +774,133 @@ Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak
 - **cijena:** $0.4046
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 7. Trošak koraka faze $5.2764; sub-agenti izvan koraka: reviewer $0.4046; ukupno projekt $32.6801.
+
+## PLAN — Plan v9 odobren   (2026-12-15 18:36 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $3.7082
+- **run:** —
+- **bilješke:** Koraci faze 7, staza A (perzistencija + buffer pool): S-701..S-708; rebuild indeksa iz definicija u katalogu (S-705), load-strategy test (S-704/S-705), kill-and-reload (S-707).. Koraka u aktivnoj fazi 7: 8. Sub-agenti izvan koraka: planner $3.7082.
+
+## S-701 — Catalog na disku: CatalogFile (atomarni zapis, prvi zapisan i prvi pročitan) i CatalogSink u Executoru na svakom DDL-u   (2026-12-15 18:39 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/catalog/CatalogSink.java, engine/src/main/java/com/algebra/lusql/storage/persist/CatalogFile.java, engine/src/main/java/com/algebra/lusql/executor/Executor.java, engine/src/test/java/com/algebra/lusql/storage/persist/CatalogPersistenceTest.java
+- **test:** `./gradlew test --tests *CatalogPersistenceTest && ./gradlew test` → test: zeleno (0.8s) / test: zeleno (3.3s)
+- **pokušaji:** 1
+- **cijena:** $0.6666
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** CatalogFile (binarni format MAGIC/VERSION/CRC32, atomarni zapis catalog.tmp + force + ATOMIC_MOVE, glasno oštećenje), CatalogSink i Executor s redoslijedom catalog first na svakom DDL-u (DROP obrnut). (tokeni ulaz 24 + cache čitanje 372087 + cache upis 49825, izlaz 17150)
+
+## S-702 — Format na disku: PageFile (stranice fiksne veličine), Page i RowCodec koji dekodira redove kroz učitanu shemu   (2026-12-15 18:42 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/persist/PageFile.java, engine/src/main/java/com/algebra/lusql/storage/persist/Page.java, engine/src/main/java/com/algebra/lusql/storage/persist/RowCodec.java, engine/src/test/java/com/algebra/lusql/storage/persist/PageFormatTest.java
+- **test:** `./gradlew test --tests *PageFormatTest && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (3.2s)
+- **pokušaji:** 1
+- **cijena:** $0.6198
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** PageFile (stranice 4096 B, pozicijski I/O bez keša), Page (big-endian pogled na živi bafer) i RowCodec (tagovi po vrijednosti, dekodiranje isključivo kroz shemu, glasne greške za desync). (tokeni ulaz 18 + cache čitanje 268894 + cache upis 43065, izlaz 17529)
+
+## S-703 — BufferPool: ograničen broj okvira, LRU izbacivanje, pinovi, write-through i zapažljive statistike   (2026-12-15 18:44 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/persist/PageKey.java, engine/src/main/java/com/algebra/lusql/storage/persist/BufferPool.java, engine/src/test/java/com/algebra/lusql/storage/persist/BufferPoolTest.java
+- **test:** `./gradlew test --tests *BufferPoolTest && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (3.3s)
+- **pokušaji:** 1
+- **cijena:** $0.3876
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** PageKey i BufferPool: ograničen kapacitet, LRU (prva neprikvačena od LRU), pinovi, write-through na unpin(dirty), statistike; promatranje ne mijenja LRU poredak. (tokeni ulaz 16 + cache čitanje 161680 + cache upis 24744, izlaz 11573)
+
+## S-704 — PersistentStorage iza StorageEngine sučelja: heap stranice + direktorij slotova kroz BufferPool, stabilni RID-ovi i load-strategy test   (2026-12-15 18:50 UTC)
+- **ishod:** PASS
+- **agent / model:** storage-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/storage/persist/PersistentStorage.java, engine/src/test/java/com/algebra/lusql/storage/persist/PersistentStorageTest.java, engine/src/test/java/com/algebra/lusql/storage/persist/PersistentLoadStrategyTest.java
+- **test:** `./gradlew test --tests *Persistent*Test && ./gradlew test` → test: zeleno (1.3s) / test: zeleno (3.9s)
+- **pokušaji:** 1
+- **cijena:** $1.3805
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** PersistentStorage: heap stranice + direktorij slotova isključivo kroz BufferPool, stabilni RID-ovi, točka potvrde slotCount, tombstone, update na rep heapa; load-strategy: pages=270 pool=16 hits=92794 misses=538 evictions=538. (tokeni ulaz 32 + cache čitanje 803013 + cache upis 77315, izlaz 41659)
+
+## ODSTUPANJE — S-704: sitna proširenja izvan ugovora (obrambena)   (2026-12-15 18:50 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** storage-agent je ugovor S-704 proširio s četiri obrambena ponašanja: (1) dropTable koristi Files.deleteIfExists umjesto Files.delete; (2) konstruktor javlja "corrupt table file" i kad je slotCount negativan ili veći nego što .dir dopušta (ugovor je tražio samo provjeru MAGIC); (3) heap adresa ili duljina zapisa izvan granica -> IllegalStateException "corrupt row: t#slot"; (4) otvoren scan iterator nakon close() baca "storage closed" iz hasNext(). Nijedno ne slabi ugovor; gate zelen. Pregledati u recenziji faze.
+
+## S-705 — Engine.open(dir, poolPages): fiksni redoslijed pokretanja (catalog -> stranice na zahtjev -> rebuild indeksa iz definicija) i close   (2026-12-15 18:51 UTC)
+- **ishod:** PASS
+- **agent / model:** engine-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/engine/Engine.java, engine/src/test/java/com/algebra/lusql/PersistentEngineTest.java
+- **test:** `./gradlew test --tests *PersistentEngineTest && ./gradlew test` → test: zeleno (1.1s) / test: zeleno (4.0s)
+- **pokušaji:** 1
+- **cijena:** $0.2484
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** Engine.open(dir, poolPages) s fiksnim redoslijedom (CatalogFile.load -> PersistentStorage + BufferPool -> rebuild indeksa iz definicija u katalogu), close, bufferPool, stats; Engine() nepromijenjen. (tokeni ulaz 18 + cache čitanje 316598 + cache upis 51759, izlaz 8727)
+
+## S-706 — CLI: lusql --data <dir> [script.sql] nad persistentnim engineom i meta-naredba .stats   (2026-12-15 18:52 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/cli/Main.java, engine/src/main/java/com/algebra/lusql/cli/Repl.java, engine/src/test/java/com/algebra/lusql/cli/PersistentCliTest.java
+- **test:** `./gradlew test --tests *PersistentCliTest && ./gradlew test` → test: zeleno (0.8s) / test: zeleno (4.3s)
+- **pokušaji:** 1
+- **cijena:** $0.1143
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** Main.run podržava --data <dir> [script.sql] nad persistentnim engineom (skripta se čita prije otvaranja, engine se uvijek zatvara, greške otvaranja -> 1, usage -> 2); REPL meta-naredba .stats i redak u .help. (tokeni ulaz 14 + cache čitanje 111277 + cache upis 19956, izlaz 5327)
+
+## S-707 — Kill-and-reload: stvarni kill procesa CLI-ja i kill između zapisa cataloga i redova (child JVM)   (2026-12-15 18:57 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-opus-5-5
+- **promijenjeno:** engine/src/test/java/com/algebra/lusql/storage/persist/KillAndReloadTest.java, engine/src/test/java/com/algebra/lusql/storage/persist/CrashDriver.java
+- **test:** `./gradlew test --tests *KillAndReloadTest && ./gradlew test` → test: zeleno (1.5s) / test: zeleno (5.3s)
+- **pokušaji:** 1
+- **cijena:** $1.2592
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** KillAndReloadTest (9 testova: SIGKILL pravog CLI-ja nakon potvrde i usred niza naredbi, 6 CrashDriver scenarija s halt(77) između zapisa cataloga i redova, baseline .exit) i CrashDriver; oracle je in-memory Engine; bez izmjena produkcijskog koda. (tokeni ulaz 42 + cache čitanje 1246807 + cache upis 84799, izlaz 29286)
+
+## INFO — S-707: provjera stabilnosti kill testa   (2026-12-15 18:57 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Orkestrator je *KillAndReloadTest pokrenuo tri puta zaredom (gate u step_finish + 2 dodatna run_gradle, svaki s cleanTest): sva tri zelena, bez flakyja. run_gradle ne prima --rerun-tasks; cleanTest osigurava stvarno ponovno izvršavanje.
+
+## S-708 — Dokumentacija perzistencije (engine/docs/PERSISTENCE.md) provjerena testom   (2026-12-15 19:00 UTC)
+- **ishod:** PASS
+- **agent / model:** docs-agent / claude-haiku-5-5
+- **promijenjeno:** engine/docs/PERSISTENCE.md, engine/src/test/java/com/algebra/lusql/storage/persist/PersistenceDocTest.java
+- **test:** `./gradlew test --tests *PersistenceDocTest && ./gradlew test` → test: zeleno (0.7s) / test: zeleno (4.7s)
+- **pokušaji:** 1
+- **cijena:** $0.0359
+- **run:** 19498b03-aee0-4df6-a547-fc0dc448d000
+- **bilješke:** engine/docs/PERSISTENCE.md s 8 zadanih sekcija i izvršivim ```sql primjerom; PersistenceDocTest provjerava naslove, ključne pojmove, izvršavanje nad Engine.open i isti render nakon ponovnog otvaranja. (tokeni ulaz 30 + cache čitanje 1091677 + cache upis 104382, izlaz 23825)
+
+## INFO — Recenzija faze 7: OK   (2026-12-15 19:01 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Recenzent: build i cijeli test suite zeleni. Kod odgovara ugovorima S-701..S-708 (catalog first i obrnuti DROP u Executoru; Engine.open: catalog -> PersistentStorage -> rebuild indeksa iz definicija; BufferPool nikad iznad kapaciteta, LRU preskače prikvačene, promatranje ne mijenja poredak; PersistentStorage samo kroz pool, najviše jedan pin, točka potvrde slotCount). CLAUDE.md pravila poštovana (== samo za identitet okvira/PageFile po ugovoru; tombstone, nema ponovne upotrebe potvrđenih slotova). Postojeći testovi nedirnuti, nema @Disabled/assume/tagova. Kill i load-strategy testovi dokazuju ono što tvrde. Proširenja izvan ugovora (S-702, S-704) ocijenjena bezopasnima. Sitne napomene bez zahtjeva za promjenom: BufferPool evictions se broji i kad file.read nakon izbacivanja baci; pin ostaje ako write-through baci (I/O fatalan po ugovoru); dropTable uklanja tablicu iz mape prije discard (nedostižno jer pinovi ne prelaze granicu poziva).
+
+## FAZA 7 — Faza zelena i zatvorena   (2026-12-15 19:07 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (5.2s)
+- **pokušaji:** 0
+- **cijena:** $0.2797
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: 8. Trošak koraka faze $4.7123; sub-agenti izvan koraka: reviewer $0.2797; ukupno projekt $41.3803.
