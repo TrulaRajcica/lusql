@@ -170,3 +170,11 @@ def test_ci_datoteke_pozivaju_isti_ulaz():
     assert "/scripts/ci.sh\" --fast" in (REAL / ".githooks/pre-commit").read_text()
     wf = (REAL / ".github/workflows/ci.yml").read_text()
     assert "scripts/ci.sh" in wf and "schedule:" in wf and "push:" in wf and "java-version: '21'" in wf
+
+
+def test_pytest_iz_ci_ne_nasljeduje_git_okolinu(monkeypatch):
+    """Pre-commit hook postavlja GIT_DIR/GIT_INDEX_FILE; pytest pokrenut iz CI-ja ih ne smije vidjeti."""
+    monkeypatch.setenv("GIT_DIR", "/neki/pravi/repo/.git")
+    monkeypatch.setenv("GIT_INDEX_FILE", "/neki/pravi/repo/.git/index")
+    env = ci.test_env()
+    assert not any(k.startswith("GIT_") for k in env) and "PATH" in env

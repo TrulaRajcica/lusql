@@ -12,6 +12,17 @@ from harness.state import HarnessState, StateStore
 from harness.trace import Tracer
 
 
+@pytest.fixture(autouse=True)
+def _bez_git_okoline(monkeypatch):
+    """Git hook (pre-commit → CI → pytest) postavlja GIT_DIR, GIT_INDEX_FILE … Test koji zove git u privremenoj
+    mapi bi ih naslijedio i pisao u PRAVI repozitorij. Dogodilo se 2026-12-15 u worktreeu: core.bare=true u
+    dijeljenoj konfiguraciji i lažni commitovi "init" na grani. Zato svaki test radi bez GIT_* varijabli."""
+    import os
+    for k in list(os.environ):
+        if k.startswith("GIT_"):
+            monkeypatch.delenv(k, raising=False)
+
+
 class FakeClock:
     def __init__(self) -> None:
         self.t = 0.0

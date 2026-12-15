@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -189,8 +190,13 @@ def check_eval_regression(root: Path) -> str:
     return ", ".join(parts)
 
 
-def _run(cmd: list[str], cwd: Path, timeout: int) -> str:
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+def test_env() -> dict[str, str]:
+    """Okolina za pytest bez GIT_* varijabli koje postavlja git hook (inače testni git piše u pravi repo)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def _run(cmd: list[str], cwd: Path, timeout: int, env: dict[str, str] | None = None) -> str:
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
     out = (p.stdout + p.stderr).strip()
     if p.returncode != 0:
         tail = "\n".join(out.splitlines()[-25:])
@@ -199,7 +205,8 @@ def _run(cmd: list[str], cwd: Path, timeout: int) -> str:
 
 
 def check_harness_tests(root: Path) -> str:
-    out = _run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], root / "harness", 900)
+    out = _run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], root / "harness", 900,
+               env=test_env())
     return out.splitlines()[-1] if out else "ok"
 
 
