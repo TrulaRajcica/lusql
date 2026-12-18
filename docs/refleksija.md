@@ -174,6 +174,6 @@ hooka okolina nije ista kao u terminalu.
   riješeno je podizanjem i vezanjem na commit SHA. Noćni run još dolazi.
 - **Dorade nakon samoprocjene (zatvoreno):** tri stvari koje je samoprocjena našla kao tanke. Greška
   okoline (nema Jave, pun disk) više ne troši fix budžet ni ne eskalira model, nego odmah blokira korak.
-  Trace ima stvarno stablo (`parent_id`). Python paketi su zaključani u lock datoteci. Pouka: ADR 001
+  Trace ima stvarno stablo (`parent_id`). Python paketi su zaključani u lock datoteci, s hashevima. Pouka: ADR 001
   je razvrstavanje grešaka obećao od početka, a kod ga nije imao. Zato je vrijedno svaku tvrdnju iz
   dokumenata povezati s testom.

@@ -119,21 +119,38 @@ def test_razliciti_sub_agenti_imaju_razlicite_spanove():
 
 # --- zaključane ovisnosti -------------------------------------------------
 
+def _lock_entries():
+    """Zahtjevi iz lock datoteke: ime -> (verzija, broj hasheva). Nastavci retka (\\) se spajaju."""
+    text = (REPO / "harness" / "requirements.lock").read_text()
+    logical = re.sub(r"\\\n\s*", " ", text)
+    out = {}
+    for line in logical.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        m = re.fullmatch(r"([A-Za-z0-9_.-]+)==(\S+)((?:\s+--hash=sha256:[0-9a-f]{64})*)\s*", line)
+        assert m, f"nezaključan ili neispravan redak: {line[:80]}"
+        out[m.group(1).lower().replace("_", "-")] = (m.group(2), m.group(3).count("--hash="))
+    return out
+
+
 def test_lock_datoteka_pokriva_sve_ovisnosti_harnessa():
-    lock = (REPO / "harness" / "requirements.lock").read_text()
-    pinned = {m.group(1).lower().replace("_", "-") for m in re.finditer(r"^([A-Za-z0-9_.-]+)==\S+$", lock, re.M)}
+    pinned = _lock_entries()
     import tomllib
     project = tomllib.loads((REPO / "harness" / "pyproject.toml").read_text())["project"]
     specs = project["dependencies"] + [d for ds in project["optional-dependencies"].values() for d in ds]
     deps = [re.match(r"[A-Za-z0-9_.-]+", s).group(0) for s in specs]   # build-system (setuptools) nije runtime
-    assert deps and all(d.lower() in pinned for d in deps), (deps, pinned)
-    loose = [x for x in lock.splitlines() if x and not x.startswith("#") and "==" not in x]
-    assert loose == []
+    assert deps and all(d.lower() in pinned for d in deps), (deps, sorted(pinned))
+
+
+def test_svaki_paket_u_locku_ima_hash():
+    pinned = _lock_entries()
+    assert len(pinned) >= 30
+    assert [n for n, (_, hashes) in pinned.items() if hashes == 0] == []
 
 
 def test_ci_instalira_iz_lock_datoteke():
     ci = (REPO / "scripts" / "ci.sh").read_text()
-    assert "requirements.lock" in ci and "--no-deps -e" in ci
+    assert "--require-hashes -r" in ci and "requirements.lock" in ci and "--no-deps -e" in ci
 
 
 def test_akcije_su_vezane_na_commit_sha():

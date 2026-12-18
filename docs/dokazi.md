@@ -34,6 +34,7 @@ naredbama na kraju.
 | Promjena plana traži čovjeka | `plan_save` je `ask` u `.claude/settings.json`; u traceu je 11 `ask` događaja za `plan_save`; LOG: 11 upisa "PLAN — Plan vN odobren" |
 | Plan se mijenja na temelju nalaza | v3 dodaje S-106 nakon nalaza recenzije faze 1 (LOG: "ODSTUPANJE — Recenzija faze 1: PROBLEMI", pa S-106); v11 dodaje S-809 nakon recenzije faze 8 (dvije poruke grešaka s imenom Java klase odnosno "internal error"), uz promjenu sučelja `StorageEngine.checkRow` koju je čovjek odobrio |
 | Čitljiva verzija | `PLAN.md` (generira ga harness, ne piše se ručno) |
+| Održavanje nakon gradnje | kad je faza 8 zatvorena, plan smije dodati fazu održavanja (broj > 8, koraci S-9NN), uz isto ljudsko odobrenje; `plan_save` je otvara, a korak ide istim tijekom (gate, fix budžet, phase gate). Faze iz specifikacije se ne otvaraju ponovno (`workflow._maintenance_phase`; `tests/test_odrzavanje.py`; uputa u [`/lusql-plan`](../.claude/skills/lusql-plan/SKILL.md)) |
 
 **Otvoreno:** ništa bitno.
 
@@ -66,7 +67,7 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Alati po ulozi | frontmatter `.claude/agents/*.md`: sub-agenti nemaju Bash, WebFetch ni Agent; recenzent i planer nemaju Write/Edit |
 | Stanje i LOG samo kroz alate | hook odbija izravno pisanje: trace, glavna sesija: `Write state/hook-probe.txt → deny`, `Bash … → deny "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/"`; od `a238137` i kroz kod interpretera te u `runs/` |
 | Alati za čovjeka | `python -m harness.report` (sažetak izvođenja), `python -m harness.recover` (dijagnoza i oporavak), `python -m harness.ci` |
-| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py` (382 testa harnessa ukupno) |
+| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py`, `test_odrzavanje.py` (387 testova harnessa ukupno) |
 
 ## 4. Odabir modela (8)
 
@@ -131,11 +132,12 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | CI provjerava i trace | provjera `traces`: ispravan JSONL, neprekinut hash lanac i svako sidro `run: <sesija>@<hash>` iz LOG-a postoji u svom traceu |
 | Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report`; i svi kasniji (`ci #2`, `ci #3`) zeleni (https://github.com/TrulaRajcica/lusql/actions) |
 | Ponovljiva pokretanja harnessa | `python -m harness.evals run` (headless `claude -p` u sandboxu) |
-| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`; Python paketi iz `harness/requirements.lock`, ali bez hasheva; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
+| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`; Python paketi iz `harness/requirements.lock` sa sha256 hashevima i `--require-hashes`; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
 
 **Riješeno:** prvi run na GitHubu javio je da su akcije zastarjele (Node.js 20, `actions/setup-java@v4`).
-Podignute su na najnovija izdanja i vezane na commit SHA, a Python paketi na lock datoteku. Svježi venv iz
-lock datoteke dao je točno zaključane verzije (`pip freeze` = lock, `pip check` čist) i brzi CI 9/9.
+Podignute su na najnovija izdanja i vezane na commit SHA, a Python paketi na lock datoteku sa sha256 hashevima. Svježi venv
+iz lock datoteke (`--require-hashes`) dao je točno zaključane verzije (`pip freeze` = lock, `pip check` čist) i
+brzi CI 9/9, a paket s krivim hashem pip odbija.
 Na GitHubu: `ci #3` (push `26ab37b`, 2026-12-18) zelen za 1 min 30 s, s artefaktom `ci-report` i **bez
 ijednog upozorenja**, dok `ci #1` i `ci #2` (stare akcije) imaju upozorenja o Node.js 20.
 **Otvoreno:** prvi noćni run.
