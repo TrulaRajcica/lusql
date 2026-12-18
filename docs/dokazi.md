@@ -52,6 +52,7 @@ naredbama na kraju.
 | Petlja na stvarnoj gradnji | 61/61 koraka; u fazama 0–8 nijedan nije trebao drugi pokušaj (LOG `pokušaji: 1`) |
 | Orkestrator ne vjeruje ni zelenom testu koji može biti slučajan | S-707 (kill-and-reload s pravim `SIGKILL`-om): orkestrator je test pokrenuo još dva puta, uvijek s `cleanTest`, i rezultat upisao u LOG ("INFO — S-707: provjera stabilnosti kill testa") |
 | Gate ne prihvaća manje testova | od `a238137` **čuvar testova** u `step_finish` i `phase_complete`: crveno ako broj izvršenih testova padne ili broj preskočenih poraste u odnosu na zadnji zeleni gate (`tests/test_g1_g3.py`); u fazi 8 je radio na stvarnoj gradnji: prvi zeleni gate (S-801) postavio je bazu na 481, a zatim je rasla nakon svakog koraka, 486 → 490 → 492 → 519 → 532 → 537 → 544 → 552, bez ijednog pada i s 0 preskočenih (`tests_executed` u `state/checkpoints/v00125..v00142`) |
+| Čuvar testova ne broji ono što Git ne vidi; nižu bazu odobrava samo čovjek | S-901 (faza 9): prvi dio koraka stavio je test u paket `build`, koji `engine/.gitignore` ignorira. Sesija je to uhvatila prije `step_finish`, a plan v13 premjestio je test. Gate je ipak već bio izbrojio obje kopije (558 umjesto 555), pa je čuvar odbio zatvaranje faze, s pravom. Dorada: čuvar sad ruši gate dok postoji testna datoteka koju Git ignorira (`gate.ignored_test_files`), a nižu bazu odobrava samo čovjek iz terminala, `python -m harness.recover --accept-tests "razlog"`. Taj alat broj mjeri sam (cijeli build) i nije MCP alat (`tests/test_cuvar_testova.py`, 10 testova) |
 | Sub-agent prijavljuje, ne prešućuje | LOG faze 8: ODSTUPANJE S-802 (test koji na starom kodu nije padao ostaje kao regresijska zaštita), ODSTUPANJE S-806 (dva nalaza izvan opsega, nisu popravljana na svoju ruku), INFO S-801 (ograničenje zaštitne mreže, ušlo u README) |
 
 **Napomena:** stvarna gradnja nije trebala popravke, pa su grane petlje "crveni gate", "eskalacija" i
@@ -67,7 +68,7 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Alati po ulozi | frontmatter `.claude/agents/*.md`: sub-agenti nemaju Bash, WebFetch ni Agent; recenzent i planer nemaju Write/Edit |
 | Stanje i LOG samo kroz alate | hook odbija izravno pisanje: trace, glavna sesija: `Write state/hook-probe.txt → deny`, `Bash … → deny "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/"`; od `a238137` i kroz kod interpretera te u `runs/` |
 | Alati za čovjeka | `python -m harness.report` (sažetak izvođenja), `python -m harness.recover` (dijagnoza i oporavak), `python -m harness.ci` |
-| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py`, `test_odrzavanje.py` (387 testova harnessa ukupno) |
+| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py`, `test_odrzavanje.py`, `test_cuvar_testova.py` (397 testova harnessa ukupno) |
 
 ## 4. Odabir modela (8)
 

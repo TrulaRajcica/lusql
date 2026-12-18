@@ -26,7 +26,7 @@ from typing import Any
 
 from . import models
 from . import trace
-from .gate import Gate, GateResult, count_tests
+from .gate import Gate, GateResult, count_tests, ignored_test_files
 from .logbook import LogEntry, Logbook
 from .plan import PHASE_SCHEMA, STEP_SCHEMA, Plan, PlanError, PlanStore, check_steps, render_markdown, to_step
 from .prompts import render_step
@@ -158,10 +158,16 @@ class Workflow:
             problems.append(f"broj izvršenih testova pao je s {state.tests_executed} na {executed}")
         if skipped > state.tests_skipped:
             problems.append(f"broj preskočenih testova porastao je s {state.tests_skipped} na {skipped}")
+        ignored = ignored_test_files(self.root)
+        if ignored:
+            return False, ("ČUVAR TESTOVA: testovi u datotekama koje Git ignorira (" + ", ".join(ignored[:5]) +
+                           "). Gate bi ih brojao, a commit i CI ne bi. Premjesti ih u paket koji se ne ignorira "
+                           "ili to prijavi čovjeku; .gitignore ne mijenjaj na svoju ruku."), (executed, skipped)
         if problems:
             return False, ("ČUVAR TESTOVA: " + "; ".join(problems) + ". Testovi se ne smiju isključivati, "
                            "preskakati ni brisati da bi gate prošao (CLAUDE.md, pravilo 4). Ako je smanjenje "
-                           "namjerno, to odobrava čovjek."), (executed, skipped)
+                           "namjerno, odobrava ga čovjek u svom terminalu: python -m harness.recover "
+                           "--accept-tests \"razlog\"."), (executed, skipped)
         return True, "", (executed, skipped)
 
     @staticmethod

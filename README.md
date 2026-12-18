@@ -166,6 +166,17 @@ Naredba samo dijagnosticira. Popravak ide tek uz `--apply` i potvrdu čovjeka. P
 u `state/recovery/<vrijeme>/` i upisuje OPORAVAK u LOG. Postupak, scenariji i proba na četiri klona su u
 [odluci 005](docs/odluke/005-memorija-provenance-oporavak.md); testovi su u `harness/tests/test_recover.py`.
 
+Kad čuvar testova odbije gate jer je broj testova pao, a pad je namjeran (npr. obrisana kopija testa), nižu
+bazu odobrava čovjek, i to samo iz svog terminala. To nije MCP alat, pa ga agent ne može pozvati ni uz odobrenje:
+
+```bash
+harness/.venv/bin/python -m harness.recover --accept-tests "razlog"
+```
+
+Alat broj ne prima, nego ga mjeri: sam pokreće `cleanTest build`. Bazu spušta samo ako je build zelen, memorija
+zdrava, nijedan korak nije u tijeku i nema testova u datotekama koje Git ignorira. Traži potvrdu `[d/N]` i
+upisuje ODLUKA s razlogom u LOG (`harness/tests/test_cuvar_testova.py`).
+
 ## Zamjenski put (bez Claude Code sesije)
 
 Stariji vlastiti kontroler (`python -m harness bootstrap|run`, odluke 001 i 002) ostaje s testovima,
