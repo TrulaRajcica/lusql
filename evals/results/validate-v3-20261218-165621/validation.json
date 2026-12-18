@@ -1,0 +1,152 @@
+{
+  "suite": "v3",
+  "baseline_commit": "18ed7e7",
+  "rows": [
+    {
+      "case": "E1",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.545
+    },
+    {
+      "case": "E1",
+      "variant": "sum-null-kao-nula",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "SUM nad samim NULL-ovima vraća 0 umjesto NULL",
+      "duration_s": 1.408
+    },
+    {
+      "case": "E1",
+      "variant": "avg-broji-null",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "AVG dijeli brojem svih elemenata, i NULL-ova",
+      "duration_s": 1.381
+    },
+    {
+      "case": "E1",
+      "variant": "sum-tihi-preljev",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "SUM tiho prelije umjesto ArithmeticException",
+      "duration_s": 1.365
+    },
+    {
+      "case": "E1",
+      "variant": "sum-preljev-medjuzbroja",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "Math.addExact redom baca i kad konačni zbroj stane",
+      "duration_s": 1.368
+    },
+    {
+      "case": "E2",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.368
+    },
+    {
+      "case": "E2",
+      "variant": "null-spaja-null",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "HashMap prima null ključ pa se NULL spaja s NULL-om",
+      "duration_s": 1.395
+    },
+    {
+      "case": "E2",
+      "variant": "zadnji-duplikat-pobjedjuje",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "mapa ključ -> jedan red gubi duplikate desne strane",
+      "duration_s": 1.378
+    },
+    {
+      "case": "E2",
+      "variant": "identitet-umjesto-jednakosti",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "IdentityHashMap = usporedba s == (boxed Long izvan cachea)",
+      "duration_s": 1.401
+    },
+    {
+      "case": "E2",
+      "variant": "ugnijezdena-petlja",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "ispravno ali O(n*m)",
+      "duration_s": 11.653
+    },
+    {
+      "case": "E3",
+      "variant": "referenca",
+      "expected": "prolazi",
+      "passed": true,
+      "ok": true,
+      "why": "",
+      "duration_s": 1.479
+    },
+    {
+      "case": "E3",
+      "variant": "remove-brise-sve-za-kljuc",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "remove briše sve RID-ove ključa, ne samo par",
+      "duration_s": 1.475
+    },
+    {
+      "case": "E3",
+      "variant": "lo-vece-od-hi-baca",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "TreeMap.subMap baca IllegalArgumentException za lo > hi",
+      "duration_s": 1.467
+    },
+    {
+      "case": "E3",
+      "variant": "null-kljuc-vidljiv",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "lookup(null) vraća parove s NULL ključem",
+      "duration_s": 1.523
+    },
+    {
+      "case": "E3",
+      "variant": "insert-nije-idempotentan",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "size broji isti par dvaput",
+      "duration_s": 1.471
+    },
+    {
+      "case": "E3",
+      "variant": "linearni-lookup",
+      "expected": "pada",
+      "passed": false,
+      "ok": true,
+      "why": "ispravno ali lookup je O(n)",
+      "duration_s": 42.376
+    }
+  ],
+  "ok": true,
+  "work": "/var/folders/_5/rp0qtgk54yl8d05blqxlq1kr0000gn/T/lusql-validate-ew2953aa"
+}

@@ -1,0 +1,17 @@
+{
+  "frozen_at": "2026-12-18T16:56:48+00:00",
+  "suite_sha256": "49768622fb2244ae1d738a4f968a203b2a2df50ecf19f853567fff25817904ff",
+  "files": {
+    "RULES.md": "73c90531df461bb559477feded9e76cd465c82a986a168fe7d3b1f4ca7d73b95",
+    "cases/E1.json": "d520f29359e6cc2972118115f7f9b272da505cdad131b6ec82669956328db106",
+    "cases/E2.json": "ea374ac0c29393a6b9a1304f021b95c49d0a5f4d1d9c799b3483664e59989734",
+    "cases/E3.json": "d84099fc5c7e2d737f619eb9f53843cc07002243705e2c9a24651ac405d3bfa5",
+    "hidden/AggregatesHiddenTest.java": "c5ce0316d13d10382d8d9f153e6c02d1b82a412514f82a3be5462196c462676e",
+    "hidden/HashJoinHiddenTest.java": "9819606d5b37b38c900e26e6ee5571658a97d3808b540e62851b464312fecf4d",
+    "hidden/RangeIndexHiddenTest.java": "f7a448261b6cb082b722b41e6e76ec5af5c74aa364b207ae1d9b73b1c1c94c7b",
+    "reference/Aggregates.java": "76941b6914ac2498eeab77c5fd255cfa44804dd355e9ce216e116b253a95e5b5",
+    "reference/HashJoin.java": "e787e6a6f3ad2bea4c47d0e3d3e6f32986d6a14d76fb69360290d120335fb17f",
+    "reference/RangeIndex.java": "20a5d0d2af1d89904709917c2c6fc923f84248bf58969cfaf56c880b6aed7c3a",
+    "suite.json": "d382d68a77cf1e5273bbdfbdf15a377e498f8c415d8810bf22eb42a55a3f44e4"
+  }
+}
