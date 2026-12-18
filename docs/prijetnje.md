@@ -74,8 +74,8 @@ ukupno 365).
 
 Nakon samoprocjene po rubrici na isti su način (grana `dorade-b`) dodani razvrstavanje grešaka gatea
 (fatalna greška okoline odmah blokira korak), stablo tracea (`parent_id`) te zaključani lanac opskrbe:
-Python paketi iz `harness/requirements.lock` i GitHub akcije vezane na commit SHA. Testovi:
-`tests/test_dorade_b.py` (17 novih, ukupno 382).
+Python paketi iz `harness/requirements.lock` sa sha256 hashevima (`--require-hashes`) i GitHub akcije vezane na commit SHA. Testovi:
+`tests/test_dorade_b.py` (18 novih) i `tests/test_odrzavanje.py` (4 nova), ukupno 387.
 
 | ID | Stanje | Što je promijenjeno |
 |---|---|---|

@@ -373,16 +373,35 @@ class Workflow:
         plan = self.plans.save(Plan(old.version, phases, ordered, old.history), approved_by="čovjek (potvrda u Claude Codeu)",
                                change=change, run_id=BY, model=model)
         state = self.store.load()
+        reopened = ""
         if state.phase_status == "planning" and plan.steps_for(state.phase):
             state.phase_status = "executing"
+        elif state.phase_status == "complete":
+            nxt = self._maintenance_phase(plan, state)
+            if nxt is not None:
+                state.phase, state.phase_status = nxt, "executing"
+                reopened = f" Održavanje nakon završene gradnje: otvorena faza {nxt}."
         extra, breakdown = self._overhead(state)
         state = self._save(state, f"plan v{plan.version}: {change}")
         n_phase = len(plan.steps_for(state.phase))
         self._log(step_id="PLAN", title=f"Plan v{plan.version} odobren", agent="planer", model=model,
                   outcome="INFO", cost_usd=extra,
-                  notes=f"{change}. Koraka u aktivnoj fazi {state.phase}: {n_phase}. Sub-agenti izvan koraka: {breakdown}.")
+                  notes=f"{change}.{reopened} Koraka u aktivnoj fazi {state.phase}: {n_phase}. "
+                        f"Sub-agenti izvan koraka: {breakdown}.")
         return {"ok": True, "version": plan.version, "phase": state.phase, "phase_status": state.phase_status,
                 "steps_in_phase": n_phase}
+
+    @staticmethod
+    def _maintenance_phase(plan: Plan, state: HarnessState) -> int | None:
+        """Kad je gradnja gotova (faze 0..LAST_PHASE zatvorene), plan smije dodati fazu održavanja s brojem većim
+        od LAST_PHASE (npr. 9 "Održavanje"). Faze iz specifikacije se nikad ponovno ne otvaraju. Vraća najnižu
+        takvu fazu koja ima nedovršen korak, ili None."""
+        for p in sorted(plan.phases, key=lambda p: p["number"]):
+            n = p["number"]
+            if n > LAST_PHASE and n >= state.phase and any(
+                    state.steps.get(s.id, StepState(s.id)).status != "done" for s in plan.steps_for(n)):
+                return n
+        return None
 
     def phase_complete(self) -> dict[str, Any]:
         plan, state = self._plan(), self.store.load()
@@ -403,7 +422,7 @@ class Workflow:
             self._log(step_id=f"FAZA {n}", title="Phase gate CRVEN", agent="orkestrator", model="—", outcome="INFO",
                       test_command="./gradlew build", test_result="CRVENO", notes=r.output_tail[-800:])
             return {"ok": True, "passed": False, "output_tail": r.output_tail[-3000:]}
-        nxt = min(n + 1, LAST_PHASE)
+        nxt = n + 1 if n < LAST_PHASE else n                # faza održavanja (> LAST_PHASE) se zatvara u "complete"
         state.phase, state.phase_status = nxt, ("planning" if n < LAST_PHASE else "complete")
         state.current_step = None
         extra, breakdown = self._overhead(state)
