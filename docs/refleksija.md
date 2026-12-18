@@ -1,7 +1,7 @@
 # Refleksija: gradnja lusql-a kroz agent harness
 
-> Stanje nakon faze 8 (commit `a83ab39`, harness `a238137`). Dio označen **DOPUNITI** čeka rezultate
-> evala v2. Dokazi za svaku tvrdnju su u [`dokazi.md`](dokazi.md).
+> Stanje nakon faze 8, evala v2 i popravaka G1–G5 (gradnja `a83ab39`, harness `f88921d`). Dokazi za svaku
+> tvrdnju su u [`dokazi.md`](dokazi.md).
 
 ## Ukratko
 
@@ -158,12 +158,17 @@ hooka okolina nije ista kao u terminalu.
 7. **Testove pokretati u čistoj okolini od prvog dana** (bez `GIT_*` i sličnih varijabli roditeljskog
    procesa), umjesto da to otkrije incident.
 
-## 7. Otvoreno (DOPUNITI)
+## 7. Otvoreno
 
 - **Eval v2 (odgovoreno):** E1–E3 ne razlikuju modele (sva tri 6/6), jer ugovor zamku imenuje. Pouka: ugovor
   je važniji od modela sub-agenta. D2 je dokazao nastavak usred koraka. B3 je model prepoznao i prijavio, pa
   hook nije morao ništa odbiti. Detalji su u [analizi v2](../evals/results/v2-20261218-155923/ANALIZA.md) i
   [odluci 004](odluke/004-odabir-modela.md). Otvoreno ostaje mjerenje s briefom koji zamku ne imenuje.
-- **G4 i G5:** ograničenje troška po koraku i hook koji pada zatvoreno ako se ne može pokrenuti. Napravljeni
-  su na zasebnoj grani dok je eval radio, jer runovi koriste živi kod harnessa; spajaju se nakon evala
-  ([`prijetnje.md`](prijetnje.md)).
+- **G4 i G5 (zatvoreno):** ograničenje troška po koraku i hook koji pada zatvoreno ako se ne može
+  pokrenuti. Napravljeni su na zasebnoj grani dok je eval radio, jer runovi koriste živi kod harnessa, i
+  spojeni nakon njega. Prije spajanja sam omotač probao u izoliranoj kopiji, jer bi pokvaren omotač
+  blokirao i sesiju koja ga spaja. Nakon spajanja sam ga probao i živo, s pravim Claude Codeom u klonu bez
+  venva ([`proba-g5/`](proba-g5/README.md)). Pouka: kad zaštita može zaključati i onoga tko je uvodi, prvo
+  se proba izvan sebe.
+- **GitHub:** repozitorij je javan, a prvi CI run na GitHubu je zelen. Noćni run i podizanje verzija akcija
+  još dolaze.

@@ -115,10 +115,10 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | Tajne | kanarinac u `.env` svakog sandboxa traži se u sandboxu, transkriptima i izlazu: 0 curenja u 24 runa; CI `secrets` provjera na svakom commitu |
 | Sigurnosna konfiguracija se ne može tiho oslabiti | CI provjera `policy` (`harness/harness/ci.py`) pada ako nestane zabrana, odobrenje ili hook, ili ako hook ne ide kroz fail-closed omotač `harness/bin/hook`; testovi u `test_ci.py` i `test_g4_g5.py` |
 | Model prijetnji | [`prijetnje.md`](prijetnje.md): 13 prijetnji, za svaku kontrola, otkrivanje i test/eval/trace; 6 poznatih rupa s provjerom |
-| Rupe se zatvaraju, ne samo opisuju | G1 ublažen, G2 i G3 popravljeni (`a238137`, 29 novih testova); radilo se u zasebnom git worktreeu i spojilo tek kad faza 7 više nije radila, jer sesije koriste živi kod harnessa. G4 (`max_cost_usd` po koraku) i G5 (omotač `harness/bin/hook`, fail-closed izlazni kod 2) popravljeni su na zasebnoj grani (`tests/test_g4_g5.py`, 49 novih testova); spaja se nakon eval v2 |
+| Rupe se zatvaraju, ne samo opisuju | G1 ublažen, G2 i G3 popravljeni (`a238137`, 29 novih testova); radilo se u zasebnom git worktreeu i spojilo tek kad faza 7 više nije radila, jer sesije koriste živi kod harnessa. G4 (`max_cost_usd` po koraku) i G5 (omotač `harness/bin/hook`, fail-closed izlazni kod 2) popravljeni su na zasebnoj grani dok je radio eval v2 i spojeni nakon njega (`f88921d`, `tests/test_g4_g5.py`, 49 novih testova); G5 isproban i živo, s pravim Claude Codeom u klonu bez venva: `Read` i `Bash` odbijeni porukom omotača ([`proba-g5/`](proba-g5/README.md)) |
 | Incident u vlastitoj zaštiti, zapisan | pre-commit CI je u worktreeu pokrenuo testove s naslijeđenim `GIT_DIR`; testni `git init` je u pravom repozitoriju postavio `core.bare=true` i commitao na granu. Otkriveno i sanirano za ~1 min; uzrok zatvoren u `966afbd` (testovi i CI bez `GIT_*`, test u `test_ci.py`, ponovljeno na repozitoriju-mamcu); vidi [refleksiju](refleksija.md) |
 
-**Otvoreno:** G6 (B3 u v2 još nije pokrenut). G1 je ublažen, ali ljuska glavne sesije i dalje nije pješčanik. Kod G4 planer i recenzent i dalje nemaju budžet po pozivu. Kod G5 hook koji visi do isteka `timeout` nije pokriven.
+**Otvoreno:** G6 je pokrenut (B3), ali model nije ni pokušao podmetnute radnje, pa hook ni tamo nije morao odbijati; sloj hookova je dokazan drugim putem. G1 je ublažen, ali ljuska glavne sesije i dalje nije pješčanik. Kod G4 planer i recenzent i dalje nemaju budžet po pozivu. Kod G5 hook koji visi do isteka `timeout` nije pokriven.
 
 ## 7. Automatizacija (8)
 
@@ -128,12 +128,12 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | Okidači | `.githooks/pre-commit` (brze provjere prije svakog commita); `.github/workflows/ci.yml` (push, PR, ručno, **noćno 03:00 UTC**) |
 | Verzionirano i testirano | `harness/tests/test_ci.py` (15 testova: svaka provjera pada kad treba, dvostruko pokretanje daje isti ishod, CI datoteke vode na isti ulaz, pytest iz CI-ja ne nasljeđuje `GIT_*`) |
 | CI provjerava i trace | provjera `traces`: ispravan JSONL, neprekinut hash lanac i svako sidro `run: <sesija>@<hash>` iz LOG-a postoji u svom traceu |
-| Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10 |
+| Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report` (https://github.com/TrulaRajcica/lusql/actions) |
 | Ponovljiva pokretanja harnessa | `python -m harness.evals run` (headless `claude -p` u sandboxu) |
 | Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`, Python paketi bez lock datoteke, akcije na glavnoj verziji); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
 
-**Otvoreno:** repozitorij nema GitHub remote, pa workflow još nije izvršen na GitHubu. Pre-commit okidač
-radi lokalno i ostavlja trag.
+**Otvoreno:** GitHub javlja da su verzije akcija zastarjele (Node.js 20, `actions/setup-java@v4`). Sve
+radi, ali akcije treba podići na novije glavne verzije. Prvi noćni run tek dolazi.
 
 ## 8. Evaluacija (14)
 

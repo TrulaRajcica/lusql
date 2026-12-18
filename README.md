@@ -141,7 +141,7 @@ Popis je iskren: navodi i ono što **nije** zaključano.
 | JUnit | `junit-bom` 5.11.4, jedina ovisnost enginea (samo za testove) | Maven Central; engine u produkciji nema vanjskih ovisnosti |
 | JDK | Temurin 21 (`actions/setup-java`), lokalno bilo koji JDK 21 | ponašanje engine testova ne ovisi o izdavaču JDK-a |
 | Python paketi harnessa | rasponi u `harness/pyproject.toml` (`mcp>=2.3,<3`, `anthropic>=1.0`, `pytest>=8`), bez lock datoteke | nova verzija paketa može promijeniti ponašanje; zato noćni CI postoji: hvata pomak okoline i bez commita. Lokalno izmjereno: `anthropic` 2.17.0, `mcp` 2.3.0, `pytest` 9.2.0 |
-| GitHub Actions | vezane na glavnu verziju (`@v4`, `@v5`), ne na commit SHA | vjerujemo izdavačima akcija; workflow ima samo `contents: read` i ne dobiva tajne |
+| GitHub Actions | vezane na glavnu verziju (`@v4`, `@v5`), ne na commit SHA; prvi run na GitHubu javlja da su zastarjele (Node.js 20, `setup-java@v4`) | vjerujemo izdavačima akcija; workflow ima samo `contents: read` i ne dobiva tajne |
 | Claude Code i modeli | prijavljeni `claude` CLI, modeli iz `harness/harness/models.py` | CI ne zove model; eval koji naleti na isteklu prijavu ili limit prekida se kao `InfraError` i ne boduje se |
 
 ### Kad CI padne: tko sazna i što dalje

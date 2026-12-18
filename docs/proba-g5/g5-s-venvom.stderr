@@ -1,0 +1,1 @@
+Ignoring 9 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["/private/tmp/claude-501/s/488016064059/scratchpad/g5-s-venvom-1797611408"].hasTrustDialogAccepted: true in /Users/bruno/.claude.json.
