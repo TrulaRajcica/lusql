@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import time
@@ -25,6 +26,19 @@ class GateCommandNotAllowed(ValueError):
 
 _SUITE = re.compile(r"<testsuite\b([^>]*)>")
 _ATTR = re.compile(r'(\w+)="(\d+)"')
+
+
+def ignored_test_files(root: Path) -> list[str]:
+    """Testne datoteke pod engine/src/test koje Git ignorira. Gate bi ih kompajlirao i brojao, a commit i CI
+    nikad ne bi, pa bi baza čuvara testova bila veća od stvarne (S-901: paket `build` pod pravilom `build/`).
+    Izvan Git repozitorija vraća praznu listu."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        p = subprocess.run(["git", "ls-files", "--others", "--ignored", "--exclude-standard", "--", "engine/src/test"],
+                           cwd=root, capture_output=True, text=True, timeout=30, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [l for l in p.stdout.splitlines() if l.strip()] if p.returncode == 0 else []
 
 
 def count_tests(engine_dir: Path) -> tuple[int, int] | None:

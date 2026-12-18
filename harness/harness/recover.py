@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .gate import Gate, count_tests, ignored_test_files
 from .logbook import LogEntry, Logbook, LogTamperedError
 from .plan import Plan, PlanStore, check_steps, render_markdown
 from .state import HarnessState, StateStore, _atomic_write
@@ -281,6 +282,46 @@ def apply(root: Path, findings: list[Finding], *, by: str = "čovjek (harness.re
     return {"actions": done, "backup": backup.relative_to(root).as_posix()}
 
 
+def accept_tests(root: Path, reason: str, *, gate=None, confirm=lambda old, new: True,
+                 by: str = "čovjek (harness.recover --accept-tests)", now: datetime | None = None) -> dict:
+    """Ljudska odluka: spusti bazu čuvara testova na ono što cijeli build stvarno izvrši.
+
+    Agent to ne može: alat nije MCP alat, pokreće ga čovjek iz terminala. Broj se ne unosi ručno nego se
+    mjeri: alat sam pokreće `cleanTest build`, a bazu mijenja samo ako je build zelen, trajna memorija zdrava,
+    nijedan korak nije u tijeku i nema testova u datotekama koje Git ignorira. Upis u LOG je ODLUKA s razlogom."""
+    root = Path(root)
+    if not reason.strip():
+        raise RecoveryRefused("razlog je obavezan (ide u LOG)")
+    bad = [f for f in diagnose(root) if f.severity != "info"]
+    if bad:
+        raise RecoveryRefused("trajna memorija nije zdrava; prvo python -m harness.recover --apply")
+    store = StateStore(root / "state")
+    state = store.load()
+    if state.current_step:
+        raise RecoveryRefused(f"korak {state.current_step} je u tijeku; baza se mijenja samo između koraka")
+    ignored = ignored_test_files(root)
+    if ignored:
+        raise RecoveryRefused("testovi u datotekama koje Git ignorira bi se brojali: " + ", ".join(ignored[:5]))
+    r = (gate or Gate(root / "engine", timeout_s=900)).run("build")
+    if not r.passed:
+        raise RecoveryRefused("build nije zelen; baza se ne mijenja nad crvenim buildom")
+    counts = count_tests(root / "engine")
+    if counts is None:
+        raise RecoveryRefused("build nije ostavio rezultate testova (JUnit XML)")
+    old, new = (state.tests_executed, state.tests_skipped), counts
+    if new[0] >= old[0] and new[1] <= old[1]:
+        return {"changed": False, "old": old, "new": new}
+    if not confirm(old, new):
+        return {"changed": False, "old": old, "new": new, "refused": True}
+    state.tests_executed, state.tests_skipped = new
+    store.save(state, expected_version=state.version, by=by, reason=f"baza testova {old} -> {new}: {reason}")
+    Logbook(root / "LOG.md", root / "state" / "log.sha256").append(LogEntry(
+        step_id="ODLUKA", title="Čuvar testova: baza spuštena uz ljudsku odluku", agent=by, model="—",
+        outcome="INFO", test_command="./gradlew cleanTest build", test_result=f"zeleno ({r.duration_s:.1f}s)",
+        notes=f"izvršeni testovi {old[0]} → {new[0]}, preskočeni {old[1]} → {new[1]}. Razlog: {reason}"), now=now)
+    return {"changed": True, "old": old, "new": new}
+
+
 def _print(findings: list[Finding]) -> None:
     if not findings:
         print("Trajna memorija je zdrava: stanje = zadnji checkpoint, LOG odgovara hashu, PLAN.md je svjež.")
@@ -296,8 +337,30 @@ def main(argv: list[str] | None = None, input_fn=input) -> int:
     ap.add_argument("--apply", action="store_true", help="primijeni popravke (uz potvrdu)")
     ap.add_argument("--yes", action="store_true", help="ne pitaj za potvrdu")
     ap.add_argument("--json", action="store_true", help="nalazi kao JSON")
+    ap.add_argument("--accept-tests", metavar="RAZLOG",
+                    help="ljudska odluka: spusti bazu čuvara testova na izmjereni broj (pokreće cijeli build)")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve() if a.root else Path(__file__).resolve().parents[2]
+    if a.accept_tests is not None:
+        def confirm(old, new):
+            print(f"Baza čuvara testova: izvršeni {old[0]} → {new[0]}, preskočeni {old[1]} → {new[1]}.")
+            if a.yes:
+                return True
+            try:
+                return input_fn("Spustiti bazu? [d/N] ").strip().lower() in ("d", "da", "y", "yes")
+            except EOFError:
+                return False
+        try:
+            res = accept_tests(root, a.accept_tests, confirm=confirm)
+        except RecoveryRefused as e:
+            print(f"Odbijeno: {e}", file=sys.stderr)
+            return 2
+        if res["changed"]:
+            print("Baza spuštena, upis ODLUKA je u LOG.md.")
+            return 0
+        print("Ništa nije promijenjeno." if res.get("refused") else
+              f"Baza nije pala ({res['old']} → {res['new']}); ništa za odobriti.")
+        return 2 if res.get("refused") else 0
     findings = diagnose(root)
     if a.json:
         print(json.dumps([f.to_json() for f in findings], ensure_ascii=False, indent=2))
