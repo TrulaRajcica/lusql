@@ -28,22 +28,22 @@
   "enabledMcpjsonServers": ["lusql-harness"],
   "hooks": {
     "PreToolUse": [
-      {"matcher": "*", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks PreToolUse", "timeout": 20}]}
+      {"matcher": "*", "hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" PreToolUse || exit 2", "timeout": 20}]}
     ],
     "PostToolUse": [
-      {"matcher": "*", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks PostToolUse", "timeout": 20}]}
+      {"matcher": "*", "hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" PostToolUse || exit 2", "timeout": 20}]}
     ],
     "SubagentStart": [
-      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SubagentStart", "timeout": 20}]}
+      {"hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" SubagentStart || exit 2", "timeout": 20}]}
     ],
     "SubagentStop": [
-      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SubagentStop", "timeout": 30}]}
+      {"hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" SubagentStop", "timeout": 30}]}
     ],
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks SessionStart", "timeout": 20}]}
+      {"hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" SessionStart || exit 2", "timeout": 20}]}
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/harness/.venv/bin/python -m harness.hooks Stop", "timeout": 20}]}
+      {"hooks": [{"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/harness/bin/hook\" Stop", "timeout": 20}]}
     ]
   }
 }

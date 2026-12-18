@@ -28,6 +28,8 @@ def _obj(props: dict) -> dict:
 _S = {"type": "string"}
 _I = {"type": "integer"}
 _LIST_S = {"type": "array", "items": _S}
+_N = {"type": "number"}
+MAX_STEP_COST_USD = 100.0
 
 PHASE_SCHEMA = _obj({"number": _I, "title": _S, "goal": _S, "grade": _S, "done_criteria": _S})
 STEP_SCHEMA = _obj({
@@ -40,6 +42,9 @@ STEP_SCHEMA = _obj({
     "test_filter": _S,
     "out_of_scope": _S, "max_attempts": _I, "max_minutes": _I,
 })
+# Opcionalno (G4): gornja granica troška koraka u USD, zbroj svih pokušaja. Bez polja = bez granice,
+# pa su stari planovi i dalje valjani.
+STEP_SCHEMA["properties"]["max_cost_usd"] = _N
 BOOTSTRAP_SCHEMA = _obj({"phases": {"type": "array", "items": PHASE_SCHEMA},
                          "steps": {"type": "array", "items": STEP_SCHEMA},
                          "notes": _S})
@@ -71,6 +76,10 @@ def check_step(s: dict, known_ids: set[str], phase_numbers: set[int]) -> None:
         raise PlanError(f"{s['id']}: max_attempts mora biti 1–5")
     if not 5 <= s["max_minutes"] <= 30:
         raise PlanError(f"{s['id']}: max_minutes mora biti 5–30")
+    if "max_cost_usd" in s:
+        c = s["max_cost_usd"]
+        if isinstance(c, bool) or not isinstance(c, (int, float)) or not 0 < c <= MAX_STEP_COST_USD:
+            raise PlanError(f"{s['id']}: max_cost_usd mora biti broj u (0, {MAX_STEP_COST_USD:g}] USD")
     if not SAFE_FILTER.match(s["test_filter"]):
         raise PlanError(f"{s['id']}: nedopušteni znakovi u test_filter")
     if s["test_filter"] and s["gate_command"] != "test":
@@ -108,6 +117,7 @@ def to_step(s: dict) -> Step:
         acceptance=s["acceptance"], gate_command=s["gate_command"],
         gate_args=["--tests", s["test_filter"]] if s["test_filter"] else [],
         out_of_scope=s["out_of_scope"], max_attempts=s["max_attempts"], max_minutes=s["max_minutes"],
+        max_cost_usd=s.get("max_cost_usd"),
     )
 
 
@@ -188,7 +198,8 @@ def render_markdown(plan: Plan, state: HarnessState) -> str:
                     f"- **depends on:** {', '.join(s['depends_on']) or 'none'}",
                     f"- **acceptance:** {s['acceptance']} — `{gate}`",
                     f"- **out of scope:** {s['out_of_scope'] or '—'}",
-                    f"- **fix budget:** {s['max_attempts']} pokušaja / {s['max_minutes']} min, zatim stop & report",
+                    f"- **fix budget:** {s['max_attempts']} pokušaja / {s['max_minutes']} min"
+                    + (f" / ${s['max_cost_usd']:g}" if "max_cost_usd" in s else "") + ", zatim stop & report",
                     ""]
             if st and st.status == "blocked" and st.last_error:
                 out += [f"> **BLOKIRANO:** {st.last_error}", ""]

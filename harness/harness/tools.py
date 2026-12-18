@@ -78,13 +78,13 @@ SCHEMAS: dict[str, dict] = {
     },
 }
 
-_PY_TYPES = {"string": str, "object": dict, "array": list, "boolean": bool, "integer": int}
+_PY_TYPES = {"string": str, "object": dict, "array": list, "boolean": bool, "integer": int, "number": (int, float)}
 
 
 def validate(schema: dict, value: Any, where: str = "input") -> None:
     """Minimalna validacija JSON sheme za naše alate (type, required, additionalProperties, enum)."""
     t = schema.get("type")
-    if t and (not isinstance(value, _PY_TYPES[t]) or (t == "integer" and isinstance(value, bool))):
+    if t and (not isinstance(value, _PY_TYPES[t]) or (t in ("integer", "number") and isinstance(value, bool))):
         raise ToolInputError(f"{where}: očekivan tip {t}, dobiven {type(value).__name__}")
     if "enum" in schema and value not in schema["enum"]:
         raise ToolInputError(f"{where}: vrijednost {value!r} nije u {schema['enum']}")

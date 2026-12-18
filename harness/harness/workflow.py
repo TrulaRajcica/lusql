@@ -5,6 +5,7 @@ Orkestrator (glavna Claude Code sesija) ove funkcije zove kao MCP alate (mcp_ser
   step_start   → provjera faze, ovisnosti i fix budžeta; broji pokušaj; bira model (eskalacija)
   step_finish  → SAM pokreće green gate (acceptance + svi niži testovi); zeleno = gotovo + LOG PASS,
                  crveno = LOG FAIL i povratna informacija, ili BLOCKED kad je budžet potrošen
+                 (pokušaji, minute ili max_cost_usd — zbroj troška svih pokušaja koraka)
   step_block   → sub-agent je prijavio nejasno sučelje / izvan opsega → BLOCKED (stop & report)
   step_retry   → odblokiranje (u settings.json traži potvrdu čovjeka)
   plan_save    → validacija i spremanje plana + PLAN.md (traži potvrdu čovjeka)
@@ -163,6 +164,15 @@ class Workflow:
                            "namjerno, to odobrava čovjek."), (executed, skipped)
         return True, "", (executed, skipped)
 
+    @staticmethod
+    def _over_budget(step: dict, st: StepState) -> str | None:
+        """G4: zbroj troška svih pokušaja koraka prema max_cost_usd (bez polja = bez granice)."""
+        limit = step.get("max_cost_usd")
+        if limit is None or st.cost_usd < limit:
+            return None
+        return (f"budžet koraka prekoračen: ${st.cost_usd:.4f} od dopuštenih ${limit:g} (max_cost_usd) "
+                f"nakon {st.attempts}/{step['max_attempts']} pokušaja")
+
     def _block(self, state: HarnessState, step: dict, st: StepState, reason: str, *, agent: str = "",
                files: list[str] | None = None, cost: float = 0.0, runs: list[str] | None = None) -> dict:
         st.status, st.last_error = "blocked", reason[:1000]
@@ -199,6 +209,9 @@ class Workflow:
             return self._block(state, step, st, f"fix budžet potrošen ({st.attempts}/{step['max_attempts']} pokušaja)")
         if self._minutes(st) > step["max_minutes"]:
             return self._block(state, step, st, f"vremenski budžet potrošen ({self._minutes(st):.0f}/{step['max_minutes']} min)")
+        over = self._over_budget(step, st)
+        if over:
+            return self._block(state, step, st, over)
 
         resumed = st.status == "in_progress"
         st.attempts += 1
@@ -252,6 +265,8 @@ class Workflow:
                 else:
                     state.tests_executed, state.tests_skipped = counts
         cost, tokens, runs = self._usage(step_id, st.attempts)
+        st.cost_usd += cost
+        over = self._over_budget(step, st)
         result_txt = " / ".join(f"{r.name}: {'zeleno' if r.passed else 'CRVENO'} ({r.duration_s:.1f}s)" for r in results)
 
         if passed:
@@ -259,13 +274,23 @@ class Workflow:
             state.current_step = None
             state.total_cost_usd += cost
             self._save(state, f"{step_id} gotov")
+            # Zeleni korak ostaje gotov i kad je budžet prekoračen: novac je već potrošen, a rad je
+            # provjeren. Prekoračenje se samo jasno bilježi u LOG.
+            note = f" UPOZORENJE: {over}." if over else ""
             self._log(step_id=step_id, title=step["title"], agent=step["agent"], model=st.model or "—",
                       outcome="PASS", test_command=cmd, test_result=result_txt, attempts=st.attempts,
-                      files=files, cost_usd=cost, notes=f"{summary[:800]} ({tokens})",
+                      files=files, cost_usd=cost, notes=f"{summary[:800]} ({tokens}){note}",
                       run_id=self._anchors(runs))
-            return {"ok": True, "status": "done", "passed": True, "gate": result_txt, "cost_usd": round(cost, 6)}
+            out = {"ok": True, "status": "done", "passed": True, "gate": result_txt, "cost_usd": round(cost, 6),
+                   "step_cost_usd": round(st.cost_usd, 6)}
+            return {**out, "budget_exceeded": over} if over else out
 
         tail = results[-1].output_tail[-3000:]
+        if over:                                            # G4: crven gate preko budžeta → nema novog pokušaja
+            out = self._block(state, step, st, f"{over}; gate crven, zadnji izlaz: {tail[-800:]}",
+                              files=files, cost=cost, runs=runs)
+            return {**out, "passed": False, "gate": result_txt, "budget_exceeded": over}
+
         if st.attempts >= step["max_attempts"] or self._minutes(st) > step["max_minutes"]:
             out = self._block(state, step, st, f"gate crven nakon {st.attempts}/{step['max_attempts']} pokušaja; "
                               f"zadnji izlaz: {tail[-800:]}", files=files, cost=cost, runs=runs)
@@ -288,6 +313,7 @@ class Workflow:
         if st is None or st.status != "in_progress":
             raise WorkflowError(f"{step_id} nije u tijeku")
         cost, _, runs = self._usage(step_id, st.attempts)
+        st.cost_usd += cost
         return self._block(state, step, st, f"sub-agent je prijavio blokadu: {reason}. Nedostaje: {missing}",
                            cost=cost, runs=runs)
 

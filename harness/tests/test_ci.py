@@ -28,6 +28,8 @@ def root(tmp_path):
     r = tmp_path / "repo"
     (r / ".claude").mkdir(parents=True)
     shutil.copy(REAL / ".claude/settings.json", r / ".claude/settings.json")
+    (r / "harness/bin").mkdir(parents=True)
+    shutil.copy(REAL / "harness/bin/hook", r / "harness/bin/hook")
     shutil.copytree(REAL / "evals/suite-v1", r / "evals/suite-v1")
     (r / "evals/results" / V1).mkdir(parents=True)
     for f in ("meta.json", "results.jsonl"):
