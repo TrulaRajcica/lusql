@@ -86,7 +86,7 @@ LOG-a, zamrznute eval skupove, pragove evala i testove harnessa. `harness.recove
 Jednom: instalirati alate harnessa.
 
 ```bash
-cd harness && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/pytest
+cd harness && python3 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e ".[dev]" && .venv/bin/pytest
 ```
 
 Zatim nova Claude Code sesija u korijenu projekta (`AIAA/`), pa:
@@ -140,8 +140,8 @@ Popis je iskren: navodi i ono što **nije** zaključano.
 | Gradle | wrapper u repozitoriju (`engine/gradle/wrapper/`), točna verzija 9.9.3, `validateDistributionUrl=true` | nema `distributionSha256Sum`, pa se preuzeta distribucija ne provjerava hashom; vjerujemo HTTPS-u na `services.gradle.org` |
 | JUnit | `junit-bom` 5.11.4, jedina ovisnost enginea (samo za testove) | Maven Central; engine u produkciji nema vanjskih ovisnosti |
 | JDK | Temurin 21 (`actions/setup-java`), lokalno bilo koji JDK 21 | ponašanje engine testova ne ovisi o izdavaču JDK-a |
-| Python paketi harnessa | rasponi u `harness/pyproject.toml` (`mcp>=2.3,<3`, `anthropic>=1.0`, `pytest>=8`), bez lock datoteke | nova verzija paketa može promijeniti ponašanje; zato noćni CI postoji: hvata pomak okoline i bez commita. Lokalno izmjereno: `anthropic` 2.17.0, `mcp` 2.3.0, `pytest` 9.2.0 |
-| GitHub Actions | vezane na glavnu verziju (`@v4`, `@v5`), ne na commit SHA; prvi run na GitHubu javlja da su zastarjele (Node.js 20, `setup-java@v4`) | vjerujemo izdavačima akcija; workflow ima samo `contents: read` i ne dobiva tajne |
+| Python paketi harnessa | točne verzije svih 37 paketa u [`harness/requirements.lock`](harness/requirements.lock) (`anthropic==2.17.0`, `mcp==2.3.0`, `pytest==9.2.0`, …); `scripts/ci.sh` (pa i GitHub CI) instalira iz nje, a harness zatim s `--no-deps`, pa pip ništa ne razrješava sam. Rasponi u `pyproject.toml` ostaju za razvoj. Test `test_lock_datoteka_pokriva_sve_ovisnosti_harnessa` pada ako ovisnost nije zaključana | lock nema hasheve (`--require-hashes`), pa vjerujemo PyPI-ju preko HTTPS-a; `setuptools` za build ide po rasponu `>=69`. Promjena verzije je novi commit lock datoteke. Noćni CI i dalje hvata pomak okoline koji lock ne pokriva (runner, JDK, Gradle distribucija) |
+| GitHub Actions | vezane na puni commit SHA, s verzijom u komentaru: `checkout` v7.0.1, `setup-java` v6.3.0, `setup-python` v7.1.0, `upload-artifact` v7.0.2 (najnovija izdanja 2026-12-18, umjesto zastarjelih `@v4`/`@v5` na koje je upozorio prvi run). Test `test_akcije_su_vezane_na_commit_sha` ne dopušta oznaku | SHA je nepromjenjiv: ni pomaknuta oznaka ni preuzet račun izdavača ne mijenjaju kod koji se izvršava. Nadogradnja je ručna (nova SHA). Workflow ima samo `contents: read` i ne dobiva tajne |
 | Claude Code i modeli | prijavljeni `claude` CLI, modeli iz `harness/harness/models.py` | CI ne zove model; eval koji naleti na isteklu prijavu ili limit prekida se kao `InfraError` i ne boduje se |
 
 ### Kad CI padne: tko sazna i što dalje

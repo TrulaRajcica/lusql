@@ -29,6 +29,13 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+def agent_span_id(run_id: str, agent_id: str) -> str:
+    """Span sub-agenta, izveden iz sesije i agenta. Hookovi su zasebni procesi bez zajedničke memorije, pa
+    `subagent.start` dobiva baš ovaj span_id, a svaki kasniji događaj istog sub-agenta ga dobiva kao parent_id.
+    Stablo run → sub-agent → poziv alata zato se može rekonstruirati bez pretraživanja datoteke."""
+    return hashlib.sha256(f"{run_id}:{agent_id}".encode()).hexdigest()[:12]
+
+
 def line_hash(line: str) -> str:
     return hashlib.sha256(line.rstrip("\n").encode("utf-8")).hexdigest()
 
@@ -99,12 +106,14 @@ class Tracer:
     def current_span(self) -> str | None:
         return self._stack[-1] if self._stack else None
 
-    def event(self, kind: str, **data: Any) -> dict:
+    def event(self, kind: str, *, span_id: str | None = None, parent_id: str | None = None, **data: Any) -> dict:
+        """Zapiši događaj. span_id i parent_id se mogu zadati izvana (hookovi: span sub-agenta); inače je span
+        nov, a parent je otvoreni span ovog Tracera."""
         rec = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
             "run_id": self.run_id,
-            "span_id": new_id(),
-            "parent_id": self._stack[-1] if self._stack else None,
+            "span_id": span_id or new_id(),
+            "parent_id": parent_id or (self._stack[-1] if self._stack else None),
             "kind": kind,
             **data,
         }

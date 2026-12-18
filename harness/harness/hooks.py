@@ -31,7 +31,7 @@ from typing import Any
 from . import models
 from .policy import Action, Decision, SECRET_NAMES, _is_test_path, _normalize, classify
 from .state import StateStore
-from .trace import Tracer
+from .trace import Tracer, agent_span_id
 
 MCP_PREFIX = "mcp__lusql-harness__"
 SUBAGENT_MCP = {"run_gradle", "harness_status", "plan_step", "log_tail", "plan_validate"}
@@ -252,9 +252,15 @@ def _trace(event: dict, kind: str, **data: Any) -> None:
     try:
         root = _root(event)
         step_id, attempt = _current(root)
-        Tracer(root / "runs", run_id=event.get("session_id") or "bez-sesije").event(
-            kind, agent_id=event.get("agent_id"), agent_type=event.get("agent_type"),
-            step_id=step_id, attempt=attempt, **data)
+        run_id = event.get("session_id") or "bez-sesije"
+        agent_id = event.get("agent_id")
+        ids: dict[str, str] = {}
+        if agent_id:                                      # stablo: run → sub-agent → njegovi događaji
+            span = agent_span_id(run_id, str(agent_id))
+            ids = {"span_id": span} if kind == "subagent.start" else {"parent_id": span}
+        Tracer(root / "runs", run_id=run_id).event(
+            kind, agent_id=agent_id, agent_type=event.get("agent_type"),
+            step_id=step_id, attempt=attempt, **ids, **data)
     except Exception:                                     # trace nikad ne ruši rad
         pass
 

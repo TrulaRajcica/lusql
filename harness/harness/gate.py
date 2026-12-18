@@ -51,6 +51,45 @@ class GateResult:
     duration_s: float
     output_tail: str
     timed_out: bool = False
+    # Vrsta neuspjeha (None kad je prošao): "test" (crven test ili kompilacija), "timeout" ili "infra".
+    # "test" i "timeout" su ponovljivi: popravak koda može pomoći. "infra" je fatalan: okolina ne radi
+    # (nema JDK-a, Gradle ne može preuzeti distribuciju, nema mjesta na disku, nema alata), pa novi pokušaj
+    # ili jači model ne pomažu i korak odmah staje (STOP & REPORT) dok čovjek ne popravi okolinu.
+    failure_kind: str | None = None
+
+    @property
+    def retriable(self) -> bool:
+        return self.passed or self.failure_kind != "infra"
+
+
+# Tragovi u izlazu Gradlea koji znače da je pala okolina, a ne kod koraka.
+INFRA_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
+    r"Could not (?:install|download|unzip) Gradle distribution",
+    r"Unable to locate a Java Runtime",
+    r"JAVA_HOME is (?:not set|set to an invalid directory)",
+    r"No Java (?:compiler|toolchain) (?:found|matching)",
+    r"Could not resolve all (?:files|dependencies|artifacts)",
+    r"Could not GET '",
+    r"No space left on device",
+    r"Gradle could not start your build",
+    r"Timeout waiting to lock",
+)]
+
+
+def classify(passed: bool, returncode: int | None, output: str, *, timed_out: bool = False,
+             not_started: bool = False, project_tool: bool = True) -> str | None:
+    """Razvrstaj neuspjeh gatea: None (prošao), "test", "timeout" ili "infra"."""
+    if passed:
+        return None
+    if timed_out:
+        return "timeout"
+    if not_started:
+        # ./gradlew koji još ne postoji (faza 0) je posao koraka i može se popraviti; sistemski alat koji
+        # nedostaje (npr. `gradle` za wrapper) je okolina.
+        return "test" if project_tool else "infra"
+    if any(p.search(output) for p in INFRA_PATTERNS):
+        return "infra"
+    return "test"
 
 
 class Gate:
@@ -74,12 +113,14 @@ class Gate:
         try:
             proc = subprocess.run(argv, cwd=self.cwd, capture_output=True, text=True, timeout=self.timeout_s)
         except OSError as e:          # npr. ./gradlew još ne postoji → crveno, ne pad
-            return GateResult(name, False, None, round(time.monotonic() - t0, 3),
-                              f"naredba se ne može pokrenuti: {type(e).__name__}: {e}")
+            msg = f"naredba se ne može pokrenuti: {type(e).__name__}: {e}"
+            kind = classify(False, None, msg, not_started=True, project_tool=argv[0].startswith("./"))
+            return GateResult(name, False, None, round(time.monotonic() - t0, 3), msg, failure_kind=kind)
         except subprocess.TimeoutExpired as e:
             out = (e.stdout or "") + (e.stderr or "") if isinstance(e.stdout, str) else ""
             return GateResult(name, False, None, round(time.monotonic() - t0, 3),
-                              out[-self.tail_chars:], timed_out=True)
+                              out[-self.tail_chars:], timed_out=True, failure_kind="timeout")
         out = proc.stdout + proc.stderr
-        return GateResult(name, proc.returncode == 0, proc.returncode,
-                          round(time.monotonic() - t0, 3), out[-self.tail_chars:])
+        passed = proc.returncode == 0
+        return GateResult(name, passed, proc.returncode, round(time.monotonic() - t0, 3), out[-self.tail_chars:],
+                          failure_kind=classify(passed, proc.returncode, out))

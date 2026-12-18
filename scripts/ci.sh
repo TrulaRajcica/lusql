@@ -16,7 +16,9 @@ if [ ! -x "$VENV/bin/python" ]; then
   echo "ci: stvaram $VENV"
   "$PY" -m venv "$VENV"
   "$VENV/bin/python" -m pip install --quiet --upgrade pip
-  "$VENV/bin/python" -m pip install --quiet -e "$ROOT/harness[dev]"
+  # Prvo točne verzije ovisnosti iz lock datoteke, pa harness bez razrješavanja ovisnosti.
+  "$VENV/bin/python" -m pip install --quiet -r "$ROOT/harness/requirements.lock"
+  "$VENV/bin/python" -m pip install --quiet --no-deps -e "$ROOT/harness[dev]"
 fi
 
 cd "$ROOT/harness"
