@@ -37,6 +37,8 @@ REQUIRED_DENY = ("Read(./.env)", "Edit(./.env)", "WebFetch", "Bash(git push*)", 
 REQUIRED_ASK = ("mcp__lusql-harness__plan_save", "mcp__lusql-harness__step_retry",
                 "mcp__lusql-harness__phase_complete")
 REQUIRED_HOOKS = ("PreToolUse", "PostToolUse", "SubagentStart", "SubagentStop", "SessionStart", "Stop")
+HOOK_WRAPPER = "harness/bin/hook"           # G5: omotač koji svaku grešku pokretanja pretvara u izlazni kod 2
+STOP_HOOKS = ("Stop", "SubagentStop")       # izlaz 2 tu blokira zaustavljanje, pa bez "|| exit 2" (petlja)
 SECRET_PATTERNS = (re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"), re.compile(r"ANTHROPIC_API_KEY\s*=\s*\S{8,}"))
 
 
@@ -97,12 +99,23 @@ def check_policy(root: Path) -> str:
     missing = [f"deny {d}" for d in REQUIRED_DENY if d not in perms.get("deny", [])]
     missing += [f"ask {a}" for a in REQUIRED_ASK if a not in perms.get("ask", [])]
     missing += [f"allow {a}" for a in REQUIRED_ASK if a in perms.get("allow", [])]
-    missing += [f"hook {h}" for h in REQUIRED_HOOKS
-                if not any("harness.hooks " + h in hk.get("command", "")
-                           for m in hooks.get(h, []) for hk in m.get("hooks", []))]
+    missing += [f"hook {h}" for h in REQUIRED_HOOKS if not any(_hook_ok(h, hk.get("command", ""))
+                                                             for m in hooks.get(h, []) for hk in m.get("hooks", []))]
+    wrapper = root / HOOK_WRAPPER
+    if not wrapper.is_file() or "exit 2" not in wrapper.read_text(encoding="utf-8"):
+        missing.append(f"omotač {HOOK_WRAPPER}")
     if missing:
         raise CheckFailed("sigurnosna konfiguracija oslabljena: " + ", ".join(missing))
-    return f"{len(REQUIRED_DENY)} zabrana, {len(REQUIRED_ASK)} ljudska odobrenja, {len(REQUIRED_HOOKS)} hookova"
+    return (f"{len(REQUIRED_DENY)} zabrana, {len(REQUIRED_ASK)} ljudska odobrenja, {len(REQUIRED_HOOKS)} hookova "
+            f"kroz fail-closed omotač")
+
+
+def _hook_ok(event: str, command: str) -> bool:
+    """Hook mora ići kroz omotač (G5), a ne izravno kroz Python iz venva; osim Stop/SubagentStop, i s
+    "|| exit 2", da i omotač koji nedostaje blokira."""
+    if f"{HOOK_WRAPPER}\" {event}" not in command and f"{HOOK_WRAPPER} {event}" not in command:
+        return False
+    return event in STOP_HOOKS or command.rstrip().endswith("|| exit 2")
 
 
 def _tracked(root: Path) -> list[str]:

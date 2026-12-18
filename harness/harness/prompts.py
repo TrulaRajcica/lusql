@@ -42,7 +42,8 @@ def render_step(step: Step) -> str:
         f"acceptance  : {step.acceptance}",
         f"gate        : {gate}   (pokreće ga i orkestrator nakon finish; plus svi niži testovi)",
         f"out of scope: {step.out_of_scope or '—'}",
-        f"fix budget  : {step.max_attempts} pokušaja / {step.max_minutes:g} min, zatim stop & report",
+        f"fix budget  : {step.max_attempts} pokušaja / {step.max_minutes:g} min"
+        + (f" / ${step.max_cost_usd:g}" if step.max_cost_usd is not None else "") + ", zatim stop & report",
         "-" * 68,
     ])
 

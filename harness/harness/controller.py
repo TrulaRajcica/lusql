@@ -41,6 +41,7 @@ class Step:
     out_of_scope: str = ""
     max_attempts: int = 3
     max_minutes: float = 15
+    max_cost_usd: float | None = None   # gornja granica troška koraka (None = bez granice)
 
 
 @dataclass

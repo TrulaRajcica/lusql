@@ -27,6 +27,8 @@ Svaki korak je samostalna izvršna specifikacija (spec §06 "Anatomy of one cont
   `depends_on` (samo raniji koraci), `acceptance` (što test dokazuje)
 - `gate_command` `test` ili `build`, `test_filter` (npr. `*TypeTest`, samo uz `test`; prazno ako ne treba)
 - `out_of_scope`, `max_attempts` 1–5, `max_minutes` 5–30
+- opcionalno `max_cost_usd` (USD, > 0 i ≤ 100): gornja granica troška koraka, zbroj svih pokušaja;
+  kad je prijeđe, harness blokira korak umjesto novog pokušaja. Bez polja nema granice.
 
 Faza: `number`, `title`, `goal`, `grade` ("" ili Pass/3/4/5), `done_criteria`.
 

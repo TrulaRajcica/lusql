@@ -31,6 +31,7 @@ class StepState:
     model: str | None = None
     last_error: str | None = None
     started_at: str | None = None        # početak prvog pokušaja (vremenski fix budžet)
+    cost_usd: float = 0.0                # zbroj troška svih pokušaja (budžet koraka, max_cost_usd)
 
     def __post_init__(self) -> None:
         if self.status not in STEP_STATUSES:

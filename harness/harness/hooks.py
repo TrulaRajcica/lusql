@@ -1,6 +1,7 @@
 """Hookovi Claude Codea: policy prije svakog alata i trace poslije — pravila u kodu, ne u promptu.
 
-Poziva ih .claude/settings.json:  python -m harness.hooks <Događaj>   (JSON događaja na stdinu)
+Poziva ih .claude/settings.json kroz omotač harness/bin/hook <Događaj> (JSON događaja na stdinu), koji
+pokreće python -m harness.hooks <Događaj> i svaku grešku pokretanja pretvara u izlazni kod 2 (G5).
 
 PreToolUse   — policy. Sub-agent (u ulazu ima agent_id): čita samo engine/, docs/, CLAUDE.md, PLAN.md;
                piše samo pod engine/; postojeći test koji nije u datotekama aktivnog koraka → pita

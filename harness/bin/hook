@@ -1,0 +1,48 @@
+#!/bin/sh
+# Omotač hookova Claude Codea za lusql (rupa G5 iz docs/prijetnje.md).
+#
+#   .claude/settings.json:  /bin/sh "$CLAUDE_PROJECT_DIR/harness/bin/hook" <Događaj> || exit 2
+#
+# Pokreće `harness/.venv/bin/python -m harness.hooks <Događaj>` i prosljeđuje JSON događaja sa stdina.
+# Claude Code izlazni kod različit od 0 i 2 tretira kao neblokirajuću grešku, pa bi hook koji se uopće
+# ne pokrene (nema venva, ImportError, iznimka, rušenje interpretera) tiho propustio akciju. Ovaj omotač
+# zato svaku grešku pokretanja pretvara u izlazni kod 2 s porukom na stderr (fail-closed):
+#
+#   PreToolUse    → poziv alata se odbija (deny), Claude vidi razlog
+#   PostToolUse   → alat je već izvršen; Claude vidi da trace ne radi
+#   Stop          → zaustavljanje se odgađa jednom i Claude vidi razlog; kad je stop_hook_active true,
+#   SubagentStop    omotač vraća 0, da se sesija ne bi vrtjela u petlji
+#   SessionStart, SubagentStart → ne mogu blokirati; poruku vidi korisnik
+#
+# Omotač namjerno koristi samo POSIX sh i ne ovisi o Pythonu. Izlaz je uvijek 0 ili 2.
+
+event="${1:-}"
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
+root="${CLAUDE_PROJECT_DIR:-${here%/harness/bin}}"
+py="$root/harness/.venv/bin/python"
+input=$(cat)
+
+fail() {
+    case "$event" in
+        Stop|SubagentStop)
+            if printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
+                echo "lusql hook $event: $1 (već prijavljeno, zaustavljanje se ne blokira ponovno)" >&2
+                exit 0
+            fi ;;
+    esac
+    echo "lusql hook ${event:-?}: $1. Hook se nije mogao pokrenuti, pa je akcija odbijena (fail-closed," \
+         "izlazni kod 2). Javi čovjeku; popravak: scripts/ci.sh stvara harness/.venv." >&2
+    exit 2
+}
+
+[ -n "$event" ] || fail "nije zadan događaj"
+case "$event" in
+    *[!A-Za-z]*) fail "nedopušteno ime događaja" ;;
+esac
+[ -x "$py" ] || fail "nema Python interpretera harnessa ($py)"
+
+out=$(printf '%s' "$input" | "$py" -m harness.hooks "$event")
+rc=$?
+[ "$rc" -eq 0 ] || fail "harness.hooks je završio s izlaznim kodom $rc"
+[ -z "$out" ] || printf '%s\n' "$out"
+exit 0
