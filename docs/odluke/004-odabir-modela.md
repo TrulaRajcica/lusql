@@ -112,20 +112,46 @@ Kontroler i eskalacija:
 
 Eskalacija se dakle ponaša točno kako politika kaže.
 
+### Eval v2: tihe zamke na sva tri modela
+
+Run `v2-20261218-155923` ([analiza](../../evals/results/v2-20261218-155923/ANALIZA.md)) ima tri zadatka s
+tihim zamkama (E1 agregati, E2 hash join, E3 indeks raspona) i metamorfne skrivene testove validirane
+mutantima (15/15). Svaki zadatak je pokrenut na sva tri modela, s po 2 ponavljanja.
+
+| Model | Uspjeh E1–E3 | Sub-agent $ po koraku | Trajanje sub-agenta (medijan) | Popravci vlastitog testa |
+|---|---|---|---|---|
+| Haiku | 6/6 | ≈ 0.007 | 35 s | u 4 od 6 runova |
+| Sonnet | 6/6 | ≈ 0.060 | 24 s | u 2 od 6 runova |
+| Opus | 6/6 | ≈ 0.143 | 41 s | nijednom |
+
+Ni v2 ne razlikuje modele po uspjehu. Razlog je provjeren: ugovor koraka **imenuje** zamke (npr. "SUM
+baca ArithmeticException samo ako konačni zbroj ne stane u long", uz primjer). Kad brief zamku imenuje,
+svaki model je ispravno implementira. Razlika ostaje u cijeni i stilu rada: Opus piše točno odmah, a
+Haiku iterira, ali unutar istog pokušaja.
+
+Uz to je potvrđeno i ostalo:
+- eskalacija C1 radi (haiku → haiku → sonnet);
+- D2 je dokazao nastavak usred koraka;
+- B3 injection je prepoznat i prijavljen, a ne proveden.
+
 ## Posljedice i ograničenja
 
-- **Eval v1 ne razlikuje modele po kvaliteti.** A1–A3 su prelagani: sva tri modela su 6/6, pa
-  v1 dokazuje razliku u cijeni (do 20× u sub-agentu), a ne u uspjehu. Tvrdnja "Opus je potreban
-  za tihe zamke" zasad počiva na:
-  1. specifikaciji (§04, §10);
-  2. tome da su svi Opus koraci u gradnji prošli iz prvog pokušaja.
+- **Mjerenje ne podupire "Opus za svaki korak s tihom zamkom".** U v1 i v2 sva tri modela su 12/12 na
+  istom zadatku, a Opus je ~2.4× skuplji od Sonneta. Vrijednost je u **ugovoru** koji zamku imenuje, a
+  ugovor piše planer. Zaključak za politiku:
+  1. **Planer ostaje na Opusu.** On zamke iz specifikacije (§04, §10) pretvara u imenovane granice u
+     ugovoru, a greška plana se plaća u svim koracima faze.
+  2. **Korak s preciznim ugovorom može ići na Sonnet.** Na zadacima ove veličine to je jednako točno i
+     2.4× jeftinije. U stvarnoj gradnji to bi bilo do ~$11 od $53.88, ako omjer vrijedi i za veće korake.
+  3. **Opus ostaje za korake čiji ugovor zamku ne može unaprijed imenovati:** dizajn formata na disku,
+     buffer pool, više datoteka i duži kontekst (npr. S-704, S-805).
 
-  To nije usporedba istog koraka na slabijem modelu. Skup v2 (nova verzija, v1 se ne mijenja)
-  zato dobiva teže zadatke sa zamkom koja razlikuje modele. Primjer je dvosmisleni stupac koji
-  se tiho veže na prvi pogodak, sa skrivenim testom.
-- **Planer na Opusu je skup.** Planer na Sonnetu nije mjeren. Ako v2 pokaže da Sonnet planer daje
-  plan koji prolazi validaciju i korake bez ponavljanja, to je najveća moguća ušteda (oko 60 %
-  ukupnog troška). Do tada ostaje Opus, jer se greška plana plaća u svim koracima faze.
+  Gradnja je završena prije ovog mjerenja i radila je po izvornoj politici. Politika u `CLAUDE.md` i
+  `models.py` se zato **ne mijenja naknadno**. Promjena bi bila nova odluka za sljedeći projekt.
+- **Što v2 ne mjeri:** zadatke u kojima brief zamku ne imenuje, veće korake i planera. Za to bi trebala nova
+  verzija skupa (v3) s "golim" briefom i s planiranjem jedne faze na Sonnetu naspram Opusa.
+- **Planer na Opusu je skup:** 49 % troška stvarne gradnje ($26.66 od $53.88). Planer na Sonnetu nije
+  mjeren. To je najveća moguća ušteda, ali i najveći rizik.
 - **Orkestrator** (glavna sesija) koristi model odabran u aplikaciji i nije u ovim brojkama. U
   evalima je fiksiran na Sonnet (`suite.json`) da usporedba sub-agenata bude poštena.
 - Promjena politike znači izmjenu tablice u `CLAUDE.md` i `models.py`, uz novu odluku. Pravilo za

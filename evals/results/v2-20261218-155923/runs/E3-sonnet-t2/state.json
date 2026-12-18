@@ -1,0 +1,23 @@
+{
+  "current_step": null,
+  "overhead_counted_until": null,
+  "phase": 5,
+  "phase_status": "executing",
+  "reason": "S-583 gotov",
+  "steps": {
+    "S-583": {
+      "attempts": 1,
+      "id": "S-583",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-18T16:16:52+00:00",
+      "status": "done"
+    }
+  },
+  "tests_executed": 294,
+  "tests_skipped": 0,
+  "total_cost_usd": 0.058066,
+  "updated_at": "2026-12-18T16:17:28+00:00",
+  "updated_by": "claude-code",
+  "version": 4
+}

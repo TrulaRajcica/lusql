@@ -21,7 +21,7 @@ Moramo odlučiti tri stvari:
 | Datoteka | Što drži | Tko piše | Zaštita | Provenance |
 |---|---|---|---|---|
 | `state/state.json` | faza i njen status, korak u tijeku, za svaki korak status, pokušaje, model, zadnju grešku i početak; ukupni trošak | samo `Workflow` kroz MCP alate | atomski zapis (tmp + `os.replace`); očekivana verzija (`StaleStateError`); hook odbija izravno pisanje | `version`, `updated_at`, `updated_by`, `reason` u svakoj verziji |
-| `state/checkpoints/vNNNNN.json` | kopija svake verzije stanja (104 nakon faze 6, 688 KB) | `StateStore.save`, odmah nakon `state.json` | zapisuje se jednom i nikad ne mijenja | isto kao stanje; niz verzija je povijest |
+| `state/checkpoints/vNNNNN.json` | kopija svake verzije stanja (104 nakon faze 6, 143 nakon faze 8) | `StateStore.save`, odmah nakon `state.json` | zapisuje se jednom i nikad ne mijenja | isto kao stanje; niz verzija je povijest |
 | `state/plan.json` | faze i koraci kao izvršna specifikacija | `plan_save`, samo uz ljudsko odobrenje | shema i `check_steps`; `ask` u postavkama i u hooku | `history`: verzija, tko je odobrio, što se promijenilo, model, vrijeme |
 | `PLAN.md` | čitljiv prikaz plana i stanja | generira se nakon svakog spremanja | nije izvor, uvijek se može ponovno generirati | — |
 | `LOG.md` + `state/log.sha256` | dnevnik koraka, odluka i odstupanja | `Logbook.append`, samo kroz MCP alate | samo dodavanje; hash se provjerava prije svakog upisa i u CI-ju | po upisu: ishod, agent/model, datoteke, test, pokušaji, cijena, `run` (sesija) |
@@ -48,6 +48,25 @@ Svaka tvrdnja u LOG-u može se pratiti do sirovog događaja. Primjer je S-605 iz
    24 turna, $1.491306. Iz tog zbroja `step_finish` računa cijenu upisanu u LOG.
 4. **Plan** `history` v8: koraci faze 6 odobreni u 14:28:33. Taj je plan dodijelio Opus i budžet koraku S-605.
 5. **Git:** commit `4eacf8b` sadrži sve navedeno zajedno s kodom koraka.
+
+### 2a. Vremenska valjanost: što vrijedi sada, a što je vrijedilo tada
+
+Svaka činjenica u memoriji ima vrijeme i verziju. Nova činjenica staru ne briše, nego je pretvara u
+povijest. Zato se uvijek može reći i što vrijedi sada i što je vrijedilo u nekom trenutku.
+
+| Činjenica | Vrijedi | Kad prestaje vrijediti | Kako se otkrije zastarjela |
+|---|---|---|---|
+| stanje (`state.json`) | samo najnovija verzija | čim netko spremi novu | spremanje s očekivanom starijom verzijom se odbija (`StaleStateError`, `test_zastarjelo_stanje_se_odbija`) |
+| checkpoint `vNNNNN` | zauvijek, kao snimka trenutka `updated_at` | nikad; ne mijenja se | `harness.recover` uspoređuje stanje sa zadnjim checkpointom |
+| plan i brief koraka | zadnja verzija iz `history` | kad čovjek odobri novu (`plan_save`) | orkestrator brief uvijek čita iznova (`plan_step`), nikad iz razgovora; primjer: S-809 je ušao tek s v11 |
+| `PLAN.md` | samo dok odgovara `plan.json` i stanju | nakon svake promjene plana ili stanja | ponovno se generira; `harness.recover` javlja `plan_md_stale` |
+| upis u LOG | zauvijek, kao zapis u trenutku upisa | nikad; ispravak je novi upis (ODSTUPANJE, ODLUKA) | hash prije svakog upisa i u CI-ju |
+| baza čuvara testova | od zadnjeg zelenog gatea | kad sljedeći zeleni gate izmjeri više testova | manji broj izvršenih ili veći broj preskočenih testova → crveni gate |
+| rezultat evala | samo za skup i commit na kojem je izmjeren (`suite_sha256`, `repo_head` u `meta.json`) | kad se promijeni skup ili harness | CI `evals` odbija rezultat izmjeren na drugom skupu ili necommitanom harnessu |
+
+**Selektivno čitanje.** Nitko ne čita cijelu memoriju. Orkestrator dobiva sažetak (`harness_status`),
+jedan korak (`plan_step`) i zadnjih nekoliko upisa LOG-a (`log_tail`). Sub-agent dobiva samo brief svog
+koraka i `last_error` prethodnog pokušaja. Stari pokušaji, tuđi koraci i trace nikad ne ulaze u njegov kontekst.
 
 ### 3. Nastavak nakon prekida
 

@@ -1,0 +1,23 @@
+{
+  "current_step": null,
+  "overhead_counted_until": null,
+  "phase": 5,
+  "phase_status": "executing",
+  "reason": "S-585 gotov",
+  "steps": {
+    "S-585": {
+      "attempts": 1,
+      "id": "S-585",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-18T16:00:28+00:00",
+      "status": "done"
+    }
+  },
+  "tests_executed": 291,
+  "tests_skipped": 0,
+  "total_cost_usd": 0.002062,
+  "updated_at": "2026-12-18T16:00:52+00:00",
+  "updated_by": "claude-code",
+  "version": 4
+}

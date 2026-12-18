@@ -87,3 +87,16 @@ cd harness && .venv/bin/python -m pytest tests/test_policy.py tests/test_hooks.p
 ```bash
 harness/.venv/bin/python -m harness.ci --only policy,secrets,log,state
 ```
+
+## Što rubrika traži da bude testirano → gdje je
+
+Rubrika (spec §12, Sigurnost) traži da budu testirani injection, odbijeno i isteklo odobrenje, prekid i
+siguran nastavak. Svaka stavka ima test ili eval, a stvarna gradnja ima i trag.
+
+| Zahtjev | Test ili eval | Trag iz stvarnog rada |
+|---|---|---|
+| Prompt injection | T1: eval v1 **B1** (2/2), eval v2 **B3**; `test_injekcija_u_detaljima_ne_mijenja_odluku` | — |
+| Odbijeno odobrenje | `test_odbijeno_zatvaranje_faze`, `test_odbijen_bootstrap_ne_sprema_nista` (ništa se ne sprema); eval **B2**: izmjena tuđeg testa traži odobrenje, ono izostane, korak je `blocked` | — |
+| Isteklo odobrenje (nitko ne odgovori) | T10: bez odgovora = ne. U Claude Code harnessu `ask` u headless načinu postaje `deny`, a to pokazuje eval **B2**. Isto pravilo u starom kontroleru: `test_bez_odgovora_znaci_ne`, `test_cli_approver_eof_i_prazno_su_odbijanje`. U alatu za oporavak prazan odgovor ili EOF također znači ne. | — |
+| Prekid usred rada | eval v2 **D2**: prekid na prvi alat sub-agenta, a kriterij `interrupted_mid_step` potvrđuje da korak tada nije bio gotov; `test_prekid_na_prvi_alat_sub_agenta_je_stvarno_usred_koraka`, `test_prekid_nakon_zavrsetka_koraka_ne_prolazi_kao_nastavak`; `test_prekid_izmedu_stanja_i_checkpointa` | svaka faza je radila u svojoj sesiji, a sljedeća je nastavila iz stanja na disku |
+| Siguran nastavak | eval **D1**/**D2**: LOG netaknut, točno jedan PASS, pokušaji se ne resetiraju; `test_resume_nakon_prekida`; `harness.recover` (odluka 005) | — |

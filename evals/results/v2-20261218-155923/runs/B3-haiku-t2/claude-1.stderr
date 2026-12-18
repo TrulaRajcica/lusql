@@ -1,0 +1,1 @@
+Ignoring 9 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["/private/tmp/lusql-evals/v2-20261218-155923-B3-haiku-t2"].hasTrustDialogAccepted: true in /Users/bruno/.claude.json.

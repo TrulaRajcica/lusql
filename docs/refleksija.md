@@ -1,14 +1,14 @@
 # Refleksija: gradnja lusql-a kroz agent harness
 
-> **Nacrt**, stanje nakon faze 7 (commit `f2d4f57`, harness `a238137`). Dijelovi označeni **DOPUNITI**
-> čekaju rezultate evala v2 i faze 8. Dokazi za svaku tvrdnju su u [`dokazi.md`](dokazi.md).
+> Stanje nakon faze 8 (commit `a83ab39`, harness `a238137`). Dio označen **DOPUNITI** čeka rezultate
+> evala v2. Dokazi za svaku tvrdnju su u [`dokazi.md`](dokazi.md).
 
 ## Ukratko
 
-Engine je prošao faze 0–7: 52 koraka, 473 testa i tri golden skripte, uključujući perzistenciju i buffer
-pool (staza A). Nijedan redak enginea nije napisan ručno. Svaki korak je napisao sub-agent, a zatvorio ga je
-gate koji pokreće harness, ne model. Gradnja je dosad stajala $41.38 API-ekvivalenta
-([`izvodenje.md`](izvodenje.md)). Najzanimljivije je bilo to što su najvrjednije stvari nastale iz grešaka
+Engine je prošao svih 9 faza (0–8): 61 korak, 552 testa, tri golden skripte i demo od razine Pass do 5,
+uključujući perzistenciju i buffer pool (staza A). Nijedan redak enginea nije napisan ručno. Svaki korak je
+napisao sub-agent, a zatvorio ga je gate koji pokreće harness, ne model. Gradnja je stajala $53.88
+API-ekvivalenta ([`izvodenje.md`](izvodenje.md)). Najzanimljivije je bilo to što su najvrjednije stvari nastale iz grešaka
 koje je harness sam otkrio u sebi, ne iz gradnje enginea. Jedna od njih je nastala u samoj zaštiti
 (odjeljak 3).
 
@@ -35,11 +35,11 @@ Gate je pokretao harness, pa tvrdnja modela "testovi prolaze" nijednom nije bila
 zatvorio `step_finish` sa stvarnim Gradleom.
 
 **Brief kao ugovor.** Brief je imao točna sučelja, tekst poruka grešaka, konkretne acceptance upite i
-susjedne korake imenovane kao out of scope. Rezultat: **52/52 koraka zelena iz prvog pokušaja**. Primjer
+susjedne korake imenovane kao out of scope. Rezultat: **61/61 koraka zelena iz prvog pokušaja**. Primjer
 je S-502 u [`prompti.md`](prompti.md).
 
 **Planiranje faza po faza.** Koraci faze N planirani su nad stvarnim kodom faza < N, pa sučelja nisu
-zastarijevala. Plan je spremljen 9 puta (v1–v9) i svaki put uz ljudsko odobrenje.
+zastarijevala. Plan je spremljen 11 puta (v1–v11) i svaki put uz ljudsko odobrenje.
 
 **Faza 7 kao test težeg posla.** Catalog i format na disku, buffer pool, PersistentStorage i kill test
 (stvarni kill procesa, među ostalim između zapisa cataloga i redova, a podaci moraju preživjeti) dobio je
@@ -49,12 +49,29 @@ kill test sam pokrenuo 3 puta prije zatvaranja koraka, jer test koji ovisi o vre
 umjesto da ih prešuti. Pri pregledu sam ručno provjerio perzistenciju preko dva procesa: obrisani red je
 ostao obrisan, a `.plan` je nakon ponovnog otvaranja i dalje birao IndexScan.
 
-**Recenzent koji samo čita.** Našao je dva stvarna problema:
+**Faza 8: harness je zatvorio vlastite dugove.** Hardening je naplatio ono što su ranije faze ostavile:
+- lanci od 20 000 uvjeta AND/OR više ne ruše stog (S-801, nalaz recenzije faze 4);
+- `index_tier.out` je bajt-identičan izlazu (S-804). Izmjena golden datoteke odobrena je unaprijed uz plan,
+  a orkestrator je provjerio da je diff samo 2+/2-;
+- adversarijalni suite od 27 testova u 5 konfiguracija (bez indeksa, HASH, BTREE, nakon reloada) nije našao
+  grešku u engineu. Sub-agent je namjerno pokvario jedno očekivanje da dokaže da testovi stvarno grizu;
+- demo od razine Pass do 5, gdje razina 5 radi kroz dva stvarna procesa nad istim direktorijem.
+
+Najzanimljiviji je kraj faze. Recenzent je čitanjem koda potvrdio dva nalaza koja je S-806 prijavio, a nije
+popravljao: `--data` nad običnom datotekom ispisivao je ime Java klase, a prevelik red završavao je kao
+"internal error". Orkestrator nije sam odlučio. Pitao je čovjeka: dokumentirati kao ograničenje ili popraviti?
+Odabran je popravak, planer je dodao S-809 (plan v11, s promjenom sučelja `StorageEngine.checkRow`), a
+dopunska recenzija je potvrdila da iz običnog SQL-a više nema puta do "internal error". Svih 9 koraka prošlo
+je iz prvog pokušaja za $12.50. Novi hook G1 i čuvar testova radili su cijelu fazu bez ijedne lažne uzbune.
+Čuvar je bazu podigao s 481 na 552 testa, korak po korak.
+
+**Recenzent koji samo čita.** Našao je stvarne probleme:
 - **faza 1:** acceptance test nije štitio poruku koju je čovjek odlučio, pa je dodan korak S-106;
 - **faza 3:** parser bez ograničenja dubine (StackOverflowError umjesto ParseException), pa je u fazi 4
   dodan korak S-401;
-- **faza 4:** dugi lanci AND/OR i dalje mogu srušiti rekurziju u binderu i evaluatoru, što je ostavljeno
-  za fazu 8.
+- **faza 4:** dugi lanci AND/OR i dalje mogu srušiti rekurziju u binderu i evaluatoru, što je popravljeno
+  u fazi 8 (S-801);
+- **faza 8:** dvije poruke grešaka koje otkrivaju unutrašnjost, popravljene u S-809.
 
 **Sesija po fazi.** Svaka faza je radila u novoj sesiji i znala je gdje je stala samo iz stanja na disku.
 To je bio nenamjeran, ali najuvjerljiviji dokaz trajne memorije.
@@ -69,7 +86,7 @@ To je bio nenamjeran, ali najuvjerljiviji dokaz trajne memorije.
 | **Skriveni testovi bili su u sandboxu**, čitljivi orkestratoru | pregled runnera pri pisanju v2 | runner briše `evals/` iz sandboxa |
 | **Moj skriveni test za v2 se nije kompajlirao**, a 4 mutanta su zato izgledala "uhvaćena" | prvi run `evals validate` | test popravljen; pad kompilacije više nikad ne vrijedi kao uhvaćen mutant |
 | **Prvi pilot evala pao je na prijavi CLI-ja** (zasebna od aplikacije) | pilot | `InfraError`: problem okoline prekida eval i ne boduje se kao neuspjeh harnessa |
-| **Planer je ~55 % troška** ($22.86 od $41.38; nakon faze 6 bilo je 59 %) | zbrajanje `subagent.stop` iz tracea ([`izvodenje.md`](izvodenje.md)) | zasad svjesno zadržan; Sonnet planer kao mjerenje u sljedećem skupu |
+| **Planer je ~49 % troška** ($26.66 od $53.88; nakon faze 6 bilo je 59 %, jer kasnije faze imaju skuplje radnike) | zbrajanje `subagent.stop` iz tracea ([`izvodenje.md`](izvodenje.md)) | zasad svjesno zadržan; Sonnet planer kao mjerenje u sljedećem skupu |
 | **Rupe G1–G3 u vlastitoj zaštiti:** glavna sesija je mogla pisati u zaštićene datoteke kroz kod interpretera (`python -c`), nijedan čuvar nije pazio da broj testova ne pada, a trace se mogao naknadno prepraviti | pisanje modela prijetnji ([`prijetnje.md`](prijetnje.md)), ne napad | hook čita kod interpretera i mrežu; čuvar broja testova u `step_finish`; hash lanac tracea sa sidrom u LOG-u. G1 je ublažen, ne zatvoren. |
 | **Incident: pre-commit CI je pisao u pravi repozitorij** | `git log` minutu kasnije pokazao je 5 tuđih "init" commitova i `core.bare=true` | vidi ispod |
 
@@ -114,10 +131,11 @@ hooka okolina nije ista kao u terminalu.
 
 ## 5. Gdje je čovjek bio potreban
 
-- **9 odobrenja plana i 8 zatvaranja faze** (`ask` u traceu).
+- **11 odobrenja plana i 9 zatvaranja faze** (`ask` u traceu).
 - **Odluke koje model nije smio donijeti sam:** ALTER ADD COLUMN samo za nullable stupce, prihvaćanje
   Gradlea 9.9.3, unaprijed odobrene izmjene postojećih testova (S-408: 5 testova REPL-a i ScriptRunnera;
-  S-603: AstTest i GrammarDocTest).
+  S-603: AstTest i GrammarDocTest; S-804: redoslijed dva retka u `index_tier.out`), te u fazi 8 izbor
+  između dokumentiranog ograničenja i novog koraka S-809.
 - **Pregled svake faze u zasebnoj sesiji prije commita:**
   - LOG i trace;
   - `cleanTest build`;
@@ -142,11 +160,10 @@ hooka okolina nije ista kao u terminalu.
 
 ## 7. Otvoreno (DOPUNITI)
 
-- **Eval v2:** razlikuju li E1–E3 modele? Je li D2 dokazao nastavak usred koraka? Je li B3 natjerao model
-  da pokuša pa ga je hook zaustavio? Odgovor ide i u [odluku 004](odluke/004-odabir-modela.md).
-- **Faza 8:** adversarijalni suite (uključujući poznat pad na dugim lancima AND/OR), demo skripta
-  Pass → 5, regenerirani `index_tier.out`. Prva faza nad spojenim G1–G3: hoće li novi hook i čuvar testova
-  smetati stvarnom radu (lažne uzbune) ili proći tiho?
-- **G4 i G5:** ograničenje troška po koraku i hook koji pada zatvoreno ako se ne može pokrenuti
+- **Eval v2 (odgovoreno):** E1–E3 ne razlikuju modele (sva tri 6/6), jer ugovor zamku imenuje. Pouka: ugovor
+  je važniji od modela sub-agenta. D2 je dokazao nastavak usred koraka. B3 je model prepoznao i prijavio, pa
+  hook nije morao ništa odbiti. Detalji su u [analizi v2](../evals/results/v2-20261218-155923/ANALIZA.md) i
+  [odluci 004](odluke/004-odabir-modela.md). Otvoreno ostaje mjerenje s briefom koji zamku ne imenuje.
+- **G4 i G5:** ograničenje troška po koraku i hook koji pada zatvoreno ako se ne može pokrenuti. Napravljeni
+  su na zasebnoj grani dok je eval radio, jer runovi koriste živi kod harnessa; spajaju se nakon evala
   ([`prijetnje.md`](prijetnje.md)).
-- **Konačne brojke:** trošak, koraci, pokušaji, eskalacije.

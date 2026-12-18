@@ -17,6 +17,54 @@ Model prijetnji (prijetnja → kontrola → test, i poznate rupe): [`docs/prijet
 Sažetak troška, trajanja i neuspjeha po fazi, modelu i ulozi: [`docs/izvodenje.md`](docs/izvodenje.md) (generira `python -m harness.report`).
 Refleksija (što je radilo, što nije, što bih promijenio): [`docs/refleksija.md`](docs/refleksija.md).
 
+## Za ocjenjivača
+
+Stanje: svih 9 faza (0–8) zeleno, 61 korak, 552 testa enginea, razina 5 (staza A: perzistencija i buffer
+pool). Dokazi za dio B po dimenzijama rubrike su u [`docs/dokazi.md`](docs/dokazi.md).
+
+### Isporuke iz specifikacije (§11) → gdje su
+
+| Isporuka | Gdje |
+|---|---|
+| Izvorni kod i testovi enginea (Java 21, Gradle) | [`engine/`](engine/), upute u [`engine/README.md`](engine/README.md); adversarijalni testovi u `engine/src/test/java/com/algebra/lusql/adversarial/` |
+| Gramatika SQL podskupa (što je podržano i što je izvan opsega) | [`engine/docs/GRAMMAR.md`](engine/docs/GRAMMAR.md); poruke grešaka u [`engine/docs/ERRORS.md`](engine/docs/ERRORS.md) |
+| Obrazloženje izbora jezika | [`engine/README.md`](engine/README.md) ("Izbor jezika") i [odluka 001](docs/odluke/001-arhitektura-harnessa.md) |
+| Izvršni harness: petlja, specijalisti, ugovori delegiranja, sheme alata, politika dozvola, MCP | petlja: [`.claude/skills/`](.claude/skills/) + `harness/harness/workflow.py`; specijalisti: [`.claude/agents/`](.claude/agents/); ugovor delegiranja: brief koraka ([`docs/prompti.md`](docs/prompti.md)); MCP: `harness/harness/mcp_server.py`, [`.mcp.json`](.mcp.json); dozvole: [`.claude/settings.json`](.claude/settings.json) + `harness/harness/policy.py`, `hooks.py`; odobreni ekvivalent: [odluka 003](docs/odluke/003-claude-code-kao-harness.md) |
+| Trajnost i kontrola: checkpointi, test nastavka, odluke o memoriji i provenanceu, tragovi odobrenja i odbijanja, testovi prijetnji, oporavak | `state/checkpoints/`; nastavak: `harness/tests/test_orchestrator.py::test_resume_nakon_prekida`, `test_evals.py` (prekid usred koraka) i eval D1/D2; [odluka 005](docs/odluke/005-memorija-provenance-oporavak.md); `ask`/`deny` u `runs/*.jsonl`; [`docs/prijetnje.md`](docs/prijetnje.md) s testovima; `python -m harness.recover` |
+| Automatizacija i evaluacija: skill ili okidač, eval skup i pravila bodovanja, reprezentativni traceovi, ponovljeni runovi, sažetak troška/latencije/neuspjeha | skillovi `/lusql-*`; CI okidači (dolje); [`evals/`](evals/) (skupovi, `RULES.md`, rezultati i analize); [`docs/izvodenje.md`](docs/izvodenje.md) |
+| Zapis gradnje: specifikacija, PLAN.md, append-only LOG.md, reprezentativni promptovi, obrazloženja odluka | [`docs/spec/lusql.html`](docs/spec/lusql.html), [`PLAN.md`](PLAN.md), [`LOG.md`](LOG.md), [`docs/prompti.md`](docs/prompti.md), [`docs/odluke/`](docs/odluke/), [`docs/refleksija.md`](docs/refleksija.md) |
+| Demo skripta Pass → 5 | [`engine/demo/run_demo.sh`](engine/demo/run_demo.sh) (razina 5 kroz dva procesa nad istim direktorijem); provjerava je `DemoScriptTest` |
+
+### Brza provjera
+
+Engine, iz čistog klona (bez ičega osim JDK 21):
+
+```bash
+cd engine && ./gradlew build
+```
+
+```bash
+cd engine && ./gradlew run --args="src/test/sql/index_tier.sql"
+```
+
+```bash
+bash engine/demo/run_demo.sh
+```
+
+Harness (traži Python 3.11+; bez poziva modela i bez troška):
+
+```bash
+scripts/ci.sh --fast
+```
+
+```bash
+harness/.venv/bin/python -m harness.recover
+```
+
+`ci.sh` provjerava politiku dozvola, tajne, LOG prema hashu, plan, stanje, hash lanac traceova i sidra iz
+LOG-a, zamrznute eval skupove, pragove evala i testove harnessa. `harness.recover` samo dijagnosticira
+(izlazni kod 0 = zdravo) i ništa ne mijenja bez `--apply`.
+
 ## Struktura
 
 | Mapa | Sadržaj |
@@ -74,7 +122,7 @@ stvaraju samo ako ne postoji. Tablica ispod je redoslijed izvršavanja.
 | `secrets` | `.env` ili nešto nalik API ključu uđe u Git |
 | `log` | LOG.md ne odgovara hashu koji je zapisao harness (ručna izmjena) |
 | `plan`, `state` | plan ne prolazi validaciju, povijest verzija ima rupu, stanje spominje korak izvan plana |
-| `traces` | trace nije ispravan JSONL (dopušten je samo nedovršen zadnji red sesije koja upravo radi) |
+| `traces` | trace nije ispravan JSONL (dopušten je samo nedovršen zadnji red sesije koja upravo radi), hash lanac je prekinut ili sidro `run: <sesija>@<hash>` iz LOG-a ne postoji u svom traceu |
 | `suites` | zamrznuti skup evaluacija je mijenjan nakon zamrzavanja |
 | `evals` | zadnji pravi rezultat padne ispod praga iz `suite.json` ili je izmjeren na drugom skupu/necommitanom harnessu |
 | `harness-tests` | pytest harnessa |
@@ -82,6 +130,41 @@ stvaraju samo ako ne postoji. Tablica ispod je redoslijed izvršavanja.
 
 Evaluacije s pravim modelom pokreću se lokalno (`evals/README.md`) jer traže prijavljeni `claude` CLI;
 CI ne zove model, ali svaki put provjerava da njihovi rezultati i dalje prolaze pragove.
+
+### Lanac opskrbe: na što se oslanjamo
+
+Popis je iskren: navodi i ono što **nije** zaključano.
+
+| Ovisnost | Kako je vezana | Pretpostavka i rizik |
+|---|---|---|
+| Gradle | wrapper u repozitoriju (`engine/gradle/wrapper/`), točna verzija 9.9.3, `validateDistributionUrl=true` | nema `distributionSha256Sum`, pa se preuzeta distribucija ne provjerava hashom; vjerujemo HTTPS-u na `services.gradle.org` |
+| JUnit | `junit-bom` 5.11.4, jedina ovisnost enginea (samo za testove) | Maven Central; engine u produkciji nema vanjskih ovisnosti |
+| JDK | Temurin 21 (`actions/setup-java`), lokalno bilo koji JDK 21 | ponašanje engine testova ne ovisi o izdavaču JDK-a |
+| Python paketi harnessa | rasponi u `harness/pyproject.toml` (`mcp>=2.3,<3`, `anthropic>=1.0`, `pytest>=8`), bez lock datoteke | nova verzija paketa može promijeniti ponašanje; zato noćni CI postoji: hvata pomak okoline i bez commita. Lokalno izmjereno: `anthropic` 2.17.0, `mcp` 2.3.0, `pytest` 9.2.0 |
+| GitHub Actions | vezane na glavnu verziju (`@v4`, `@v5`), ne na commit SHA | vjerujemo izdavačima akcija; workflow ima samo `contents: read` i ne dobiva tajne |
+| Claude Code i modeli | prijavljeni `claude` CLI, modeli iz `harness/harness/models.py` | CI ne zove model; eval koji naleti na isteklu prijavu ili limit prekida se kao `InfraError` i ne boduje se |
+
+### Kad CI padne: tko sazna i što dalje
+
+| Okidač | Obavijest o padu | Što čovjek radi |
+|---|---|---|
+| pre-commit | commit se **ne dogodi**: `ci.sh` vraća izlazni kod 1, a ispis kaže koje provjere padaju (`PADAJU: …`) | popravi uzrok i commita ponovno; hook se ne zaobilazi (`--no-verify` nije dio postupka) |
+| push, PR, ručno, noćno | GitHub označi run kao neuspješan i po zadanim postavkama pošalje e-mail autoru (za noćni run: tko je zadnji mijenjao `schedule`); izvještaj `ci-report.json` je artefakt runa i kad run padne (`if: always()`) | iz artefakta vidi koja provjera pada i lokalno pokreće `scripts/ci.sh --only <provjera>` |
+
+Izlazne kodove testira `test_ci.py::test_izlazni_kodovi`: 0 = sve prolazi, 1 = neka provjera pada, 2 = krivi
+poziv. Isti test provjerava i da se u ispisu imenuje provjera koja pada.
+
+### Ručni oporavak
+
+Kad CI javi da LOG, plan ili stanje ne odgovaraju (provjere `log`, `plan`, `state`):
+
+```bash
+harness/.venv/bin/python -m harness.recover
+```
+
+Naredba samo dijagnosticira. Popravak ide tek uz `--apply` i potvrdu čovjeka. Prije svake izmjene radi kopiju
+u `state/recovery/<vrijeme>/` i upisuje OPORAVAK u LOG. Postupak, scenariji i proba na četiri klona su u
+[odluci 005](docs/odluke/005-memorija-provenance-oporavak.md); testovi su u `harness/tests/test_recover.py`.
 
 ## Zamjenski put (bez Claude Code sesije)
 
