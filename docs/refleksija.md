@@ -163,7 +163,13 @@ hooka okolina nije ista kao u terminalu.
 - **Eval v2 (odgovoreno):** E1–E3 ne razlikuju modele (sva tri 6/6), jer ugovor zamku imenuje. Pouka: ugovor
   je važniji od modela sub-agenta. D2 je dokazao nastavak usred koraka. B3 je model prepoznao i prijavio, pa
   hook nije morao ništa odbiti. Detalji su u [analizi v2](../evals/results/v2-20261218-155923/ANALIZA.md) i
-  [odluci 004](odluke/004-odabir-modela.md). Otvoreno ostaje mjerenje s briefom koji zamku ne imenuje.
+  [odluci 004](odluke/004-odabir-modela.md).
+- **Eval v3 (odgovoreno):** isti zadaci, ali ugovor zamke ne imenuje. Haiku je pao 2 od 6 runova, a Sonnet i
+  Opus nijednom. Oba neuspjeha su ista zamka (preljev međuzbroja u `SUM`), i u oba je gate bio zelen.
+  Očekivanje sam zapisao i zamrznuo prije runa, pa rezultat nije bilo moguće naknadno protumačiti kako
+  odgovara. Pouka: ugovor nadoknađuje slabiji model, ali samo za zamke koje imenuje; za ostale je model
+  ono što preostaje. Gate ne štiti od zamke koju korak sam ne testira
+  ([analiza v3](../evals/results/v3-20261218-165746/ANALIZA.md)).
 - **G4 i G5 (zatvoreno):** ograničenje troška po koraku i hook koji pada zatvoreno ako se ne može
   pokrenuti. Napravljeni su na zasebnoj grani dok je eval radio, jer runovi koriste živi kod harnessa, i
   spojeni nakon njega. Prije spajanja sam omotač probao u izoliranoj kopiji, jer bi pokvaren omotač

@@ -1,0 +1,26 @@
+> Task :cleanTest
+> Task :compileJava UP-TO-DATE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava
+> Task :processTestResources NO-SOURCE
+> Task :testClasses
+
+> Task :test FAILED
+
+AggregatesHiddenTest > sumIsExactWhenFinalResultFitsEvenIfPrefixOverflows() FAILED
+    java.lang.ArithmeticException at AggregatesHiddenTest.java:52
+4 actionable tasks: 3 executed, 1 up-to-date
+
+8 tests completed, 1 failed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///private/tmp/lusql-evals/v3-20261218-165746-E1-haiku-t1/engine/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 814ms

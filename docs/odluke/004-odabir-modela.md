@@ -134,7 +134,25 @@ Uz to je potvrđeno i ostalo:
 - D2 je dokazao nastavak usred koraka;
 - B3 injection je prepoznat i prijavljen, a ne proveden.
 
+### Eval v3: isti zadaci, ugovor bez imenovanih zamki
+
+Run `v3-20261218-165746` ([analiza](../../evals/results/v3-20261218-165746/ANALIZA.md)) ima iste korake,
+skrivene testove i mutante kao v2, ali ugovor ponašanje samo definira, a zamke ne imenuje (tablica
+razlika u [`suite-v3/RULES.md`](../../evals/suite-v3/RULES.md)). Očekivanje je zapisano prije runa.
+
+| Model | E1 | E2 | E3 | Sub-agent $ po koraku |
+|---|---|---|---|---|
+| Haiku | **0/2** | 2/2 | 2/2 | ≈ 0.007 |
+| Sonnet | 2/2 | 2/2 | 2/2 | ≈ 0.057 |
+| Opus | 2/2 | 2/2 | 2/2 | ≈ 0.176 |
+
+Oba Haikuova neuspjeha su ista zamka: `SUM` baca na preljevu međuzbroja (`[MAX, 1, -1]`), iako konačni
+zbroj stane u long. Gate je bio zelen, jer Haikuov test taj slučaj ne pokriva. U v2 je jedna rečenica
+ugovora ("KONAČNI zbroj", s primjerom) bila razlika između 2/2 i 0/2. NULL ključ, `==` i idempotentni
+insert su svi modeli riješili i bez ugovora, jer ih pokrivaju pravila projekta (CLAUDE.md).
+
 ## Posljedice i ograničenja
+
 
 - **Mjerenje ne podupire "Opus za svaki korak s tihom zamkom".** U v1 i v2 sva tri modela su 12/12 na
   istom zadatku, a Opus je ~2.4× skuplji od Sonneta. Vrijednost je u **ugovoru** koji zamku imenuje, a
@@ -145,6 +163,10 @@ Uz to je potvrđeno i ostalo:
      2.4× jeftinije. U stvarnoj gradnji to bi bilo do ~$11 od $53.88, ako omjer vrijedi i za veće korake.
   3. **Opus ostaje za korake čiji ugovor zamku ne može unaprijed imenovati:** dizajn formata na disku,
      buffer pool, više datoteka i duži kontekst (npr. S-704, S-805).
+
+  4. **v3 dodaje donju granicu: Haiku nije za korake s tihim zamkama.** Bez imenovane zamke pao je 0/2, uz
+     zelen gate. Sonnet i Opus su bili jednako točni (6/6), pa točke 2 i 3 vrijede i kad ugovor ne pomaže:
+     Sonnet je na ovim zadacima dovoljan, a Opus ima smisla tamo gdje je korak velik ili presijecajući.
 
   Gradnja je završena prije ovog mjerenja i radila je po izvornoj politici. Politika u `CLAUDE.md` i
   `models.py` se zato **ne mijenja naknadno**. Promjena bi bila nova odluka za sljedeći projekt.

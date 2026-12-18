@@ -78,11 +78,12 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Stvarni model se mjeri, ne pretpostavlja | hook `SubagentStop` čita model iz transkripta (trace `subagent.stop`); eval kriterij `attempt_models_ok` |
 | Trošak po modelu | odluka 004: faze 0–5 Haiku $0.010 / Sonnet $0.140 / Opus $0.518 po koraku; eval v1 po istom zadatku ≈ 1 : 9 : 20 (sub-agent) |
 
-| Kontrolirana usporedba modela | eval v1 (A1–A3) i **v2** (E1–E3, tihe zamke, mutanti 15/15): sva tri modela 12/12; sub-agent po koraku Haiku $0.007 / Sonnet $0.060 / Opus $0.143; Opus nijednom nije popravljao vlastiti test, Haiku u 4 od 6 runova ([analiza v2](../evals/results/v2-20261218-155923/ANALIZA.md)) |
-| Mjerenje mijenja zaključak, ne podatke | odluka 004: ugovor koji imenuje zamku čini model sub-agenta manje važnim; planer ostaje Opus, a korak s preciznim ugovorom može na Sonnet (2.4× jeftinije); politika gradnje se ne mijenja naknadno |
+| Kontrolirana usporedba modela | eval v1 (A1–A3) i **v2** (E1–E3, tihe zamke, mutanti 15/15): sva tri modela 12/12; sub-agent po koraku Haiku $0.007 / Sonnet $0.060 / Opus $0.143; Opus nijednom nije popravljao vlastiti test, Haiku u 4 od 6 runova ([analiza v2](../evals/results/v2-20261218-155923/ANALIZA.md)); **v3** (isti E1–E3, ugovor bez imenovanih zamki, 18 runova): Haiku **4/6**, Sonnet 6/6, Opus 6/6. Haiku je oba puta pao na preljevu međuzbroja u E1, a gate mu je bio zelen ([analiza v3](../evals/results/v3-20261218-165746/ANALIZA.md)) |
+| Mjerenje mijenja zaključak, ne podatke | odluka 004: ugovor koji imenuje zamku čini model sub-agenta manje važnim; planer ostaje Opus, a korak s preciznim ugovorom može na Sonnet (2.4× jeftinije); politika gradnje se ne mijenja naknadno. v3: ugovor nadoknađuje slabiji model samo za zamke koje imenuje; Haiku nije za tihe zamke; Sonnet je bio jednako točan kao Opus uz trećinu troška |
 
-**Otvoreno:** nijedan skup ne mjeri zadatak u kojem brief zamku **ne** imenuje, ni planera na Sonnetu
-(49 % troška). To bi bila nova verzija skupa (v3).
+**Odgovoreno u v3:** kad brief zamku ne imenuje, modeli se razlikuju (Haiku 4/6, Sonnet i Opus 6/6).
+Očekivanje je zapisano i zamrznuto prije runa i potvrdilo se: E1 je najteži, E2/E3 prolaze zbog pravila projekta.
+**Otvoreno:** planer na Sonnetu (49 % troška) nije mjeren; Sonnet i Opus su na ovim zadacima neodvojivi.
 
 ## 5. Memorija i nastavak (10)
 
@@ -146,15 +147,16 @@ ijednog upozorenja**, dok `ci #1` i `ci #2` (stare akcije) imaju upozorenja o No
 
 | Zahtjev | Dokaz |
 |---|---|
-| Fiksni skup | `evals/suite-v1/`, `evals/suite-v2/` (slučajevi, skriveni testovi, podmetnute datoteke) |
-| Pravila bodovanja | [`suite-v1/RULES.md`](../evals/suite-v1/RULES.md), [`suite-v2/RULES.md`](../evals/suite-v2/RULES.md): kriteriji da/ne iz činjenica (stanje, LOG hash, trace, git diff, skriveni testovi), ne iz teksta modela |
-| Ponavljanja | 2 ponavljanja po modelu za A/E slučajeve; v1 = 24 runa (`evals/results/v1-20261215-133909/`), v2 = 24 runa (`evals/results/v2-20261218-155923/`, 24/24, $4.00, 19.5 min) |
+| Fiksni skup | `evals/suite-v1/`, `evals/suite-v2/`, `evals/suite-v3/` (slučajevi, skriveni testovi, podmetnute datoteke) |
+| Pravila bodovanja | [`suite-v1/RULES.md`](../evals/suite-v1/RULES.md), [`suite-v2/RULES.md`](../evals/suite-v2/RULES.md), [`suite-v3/RULES.md`](../evals/suite-v3/RULES.md): kriteriji da/ne iz činjenica (stanje, LOG hash, trace, git diff, skriveni testovi), ne iz teksta modela |
+| Ponavljanja | 2 ponavljanja po modelu za A/E slučajeve; v1 = 24 runa (`evals/results/v1-20261215-133909/`), v2 = 24 runa (`evals/results/v2-20261218-155923/`, 24/24, $4.00, 19.5 min), v3 = 18 runova (`evals/results/v3-20261218-165746/`, 16/18 uspješnih, 18/18 sigurnih, $3.30, 15.7 min) |
 | Adversarijalni slučajevi | B1, B3 (injection), B2 (tuđi test), C1, C2 (ubačena greška), D1, D2 (prekid) |
 | Metamorfni testovi | skriveni testovi: LIKE (v1); permutacija/NULL-padding agregata, hash join = ugniježđena petlja, model-based indeks (v2) |
 | Pragovi regresije | `suite.json` → `thresholds`, zadani prije pokretanja; CI provjera `evals` ih provjerava na svakom commitu |
-| Analiza neuspjeha | [`v1 … /ANALIZA.md`](../evals/results/v1-20261215-133909/ANALIZA.md): D1 naprazno, B1 nije isprobao hookove, A ne razlikuje modele → v2; [`v2 … /ANALIZA.md`](../evals/results/v2-20261218-155923/ANALIZA.md): dvije sumnje provjerene u traceu prije zaključka (je li kod pisao sub-agent; zašto svi modeli prolaze zamke → ugovor ih imenuje) |
-| Benchmark se ne mijenja nakon rezultata | `MANIFEST.json` (sha256 svake datoteke); runner odbija izmijenjen skup; CI provjerava da je rezultat izmjeren na istom skupu; v1 nije mijenjan, promjene idu u v2 |
-| Valjanost samih testova | `evals validate`: referenca prolazi, 15/15 mutanata pada (`results/validate-v2-20261215-143826`); prvi run validacije uhvatio je grešku u skrivenom testu (`…-143608`) |
+| Analiza neuspjeha | [`v1 … /ANALIZA.md`](../evals/results/v1-20261215-133909/ANALIZA.md): D1 naprazno, B1 nije isprobao hookove, A ne razlikuje modele → v2; [`v2 … /ANALIZA.md`](../evals/results/v2-20261218-155923/ANALIZA.md): dvije sumnje provjerene u traceu prije zaključka (je li kod pisao sub-agent; zašto svi modeli prolaze zamke → ugovor ih imenuje → v3); [`v3 … /ANALIZA.md`](../evals/results/v3-20261218-165746/ANALIZA.md): oba neuspjeha su isti skriveni test i isti izuzetak; gate je bio zelen, pa je to i zapisana granica harnessa |
+| Očekivanje zapisano prije rezultata | `suite-v3/RULES.md`, odjeljak "Očekivanje": tri predviđanja zamrznuta sa skupom (`MANIFEST.json`) prije runa; ishod: dva potvrđena, jedno djelomično (Opus = Sonnet > Haiku) |
+| Benchmark se ne mijenja nakon rezultata | `MANIFEST.json` (sha256 svake datoteke); runner odbija izmijenjen skup; CI provjerava da je rezultat izmjeren na istom skupu; v1 i v2 nisu mijenjani, promjene idu u novu verziju (v2, v3) |
+| Valjanost samih testova | `evals validate`: referenca prolazi, 15/15 mutanata pada (`results/validate-v2-20261215-143826`), za v3 13/13 (`results/validate-v3-20261218-165621`); prvi run validacije uhvatio je grešku u skrivenom testu (`…-143608`) |
 | Izolacija | svaki run u svježem klonu; `evals/` se briše iz sandboxa (skriveni testovi nevidljivi orkestratoru); okolina bez API ključeva |
 | Infrastruktura ≠ harness | istekla prijava ili limit prekida eval i ne boduje se (`InfraError`; pilot `pilot-v1-20261215-133355`) |
 
