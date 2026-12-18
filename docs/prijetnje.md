@@ -72,6 +72,11 @@ Popravci G4 i G5 rađeni su na zasebnoj grani u worktreeu dok je radio eval v2, 
 harness iz glavne kopije. Spojeni su nakon evala (`f88921d`). Testovi: `tests/test_g4_g5.py` (49 novih,
 ukupno 365).
 
+Nakon samoprocjene po rubrici na isti su način (grana `dorade-b`) dodani razvrstavanje grešaka gatea
+(fatalna greška okoline odmah blokira korak), stablo tracea (`parent_id`) te zaključani lanac opskrbe:
+Python paketi iz `harness/requirements.lock` i GitHub akcije vezane na commit SHA. Testovi:
+`tests/test_dorade_b.py` (17 novih, ukupno 382).
+
 | ID | Stanje | Što je promijenjeno |
 |---|---|---|
 | G1 | **ublaženo, nije zatvoreno** | Hook glavne sesije sada čita i kod koji naredba predaje interpreteru: argumente `-c`/`-e`, tijela heredoca i skripte iz datoteke (`python3 x.py`). Odbija pisanje u `engine/`, `LOG.md`, `PLAN.md`, `state/` i `runs/` te mrežu iz koda (`urllib`, `requests`, `socket`, `fetch`). Mrežu iz ljuske (`curl`, `wget`, `ssh`, `scp`, `rsync`, `nc` …) i `WebSearch` odbija svima. Čitanje ostaje dopušteno. **Ostaje:** ljuska glavne sesije nije pješčanik. Kod koji put sastavlja dinamički, ili binarni program, heuristika ne vidi. Pravo zatvaranje bio bi orkestrator bez ljuske, samo s MCP alatima. |

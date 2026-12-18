@@ -286,6 +286,13 @@ class Workflow:
             return {**out, "budget_exceeded": over} if over else out
 
         tail = results[-1].output_tail[-3000:]
+        infra = next((r for r in results if not r.retriable), None)
+        if infra is not None:                               # fatalno: pala je okolina, ne kod koraka
+            out = self._block(state, step, st, "infrastrukturna greška gatea (nije greška koda; novi pokušaj ni jači "
+                              f"model ne pomažu, okolinu mora popraviti čovjek): {infra.output_tail[-800:]}",
+                              files=files, cost=cost, runs=runs)
+            return {**out, "passed": False, "gate": result_txt, "failure_kind": "infra", "retriable": False}
+
         if over:                                            # G4: crven gate preko budžeta → nema novog pokušaja
             out = self._block(state, step, st, f"{over}; gate crven, zadnji izlaz: {tail[-800:]}",
                               files=files, cost=cost, runs=runs)
@@ -303,6 +310,7 @@ class Workflow:
                   test_result=result_txt, attempts=st.attempts, files=files, cost_usd=cost,
                   notes=f"{summary[:400]} — gate crven, slijedi popravak", run_id=self._anchors(runs))
         return {"ok": True, "status": "in_progress", "passed": False, "gate": result_txt, "output_tail": tail,
+                "failure_kind": results[-1].failure_kind or "test", "retriable": True,
                 "attempts_left": step["max_attempts"] - st.attempts,
                 "next": "Pozovi step_start za sljedeći pokušaj i proslijedi izlaz gatea sub-agentu. Testove ne slabi."}
 

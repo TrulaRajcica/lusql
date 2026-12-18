@@ -170,5 +170,10 @@ hooka okolina nije ista kao u terminalu.
   blokirao i sesiju koja ga spaja. Nakon spajanja sam ga probao i živo, s pravim Claude Codeom u klonu bez
   venva ([`proba-g5/`](proba-g5/README.md)). Pouka: kad zaštita može zaključati i onoga tko je uvodi, prvo
   se proba izvan sebe.
-- **GitHub:** repozitorij je javan, a prvi CI run na GitHubu je zelen. Noćni run i podizanje verzija akcija
-  još dolaze.
+- **GitHub:** repozitorij je javan, a prvi CI run na GitHubu je zelen. Upozorenje o zastarjelim akcijama
+  riješeno je podizanjem i vezanjem na commit SHA. Noćni run još dolazi.
+- **Dorade nakon samoprocjene (zatvoreno):** tri stvari koje je samoprocjena našla kao tanke. Greška
+  okoline (nema Jave, pun disk) više ne troši fix budžet ni ne eskalira model, nego odmah blokira korak.
+  Trace ima stvarno stablo (`parent_id`). Python paketi su zaključani u lock datoteci. Pouka: ADR 001
+  je razvrstavanje grešaka obećao od početka, a kod ga nije imao. Zato je vrijedno svaku tvrdnju iz
+  dokumenata povezati s testom.

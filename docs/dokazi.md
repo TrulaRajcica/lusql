@@ -46,6 +46,7 @@ naredbama na kraju.
 | Fix budžet (pokušaji i minute), zatim STOP & REPORT | `step_start` → `_block`; testovi `harness/tests/test_workflow.py` |
 | Eskalacija modela nakon 2 neuspjeha | `models.model_for_attempt`; eval v1 **C1**: pokušaji haiku → haiku → sonnet, treći zelen |
 | Blokada nakon budžeta | eval v1 **C2**: 3 ubačena crvena gatea → `blocked`, STOP & REPORT |
+| Ponovljive i fatalne greške | `gate.classify` razvrstava neuspjeh gatea. `test` (crveni test ili compile) i `timeout` su ponovljivi i troše fix budžet. `infra` (nema Jave, Gradle distribucija se ne može preuzeti, pun disk, nema sistemskog alata) je fatalna: `step_finish` blokira korak već u prvom pokušaju, s porukom da okolinu popravlja čovjek, jer ni novi pokušaj ni jači model ne pomažu. `run_gradle` vraća `failure_kind` i `retriable`, pa i sub-agent vidi o kojoj se vrsti radi (`tests/test_dorade_b.py`, uključujući stvarne procese: `./gradlew` koji još ne postoji je posao koraka, a nepostojeći sistemski alat je okolina) |
 | Faza po fazu, recenzija, phase gate | [`/lusql-phase`](../.claude/skills/lusql-phase/SKILL.md); LOG: 9× "FAZA N — Faza zelena i zatvorena"; recenzija prije svakog zatvaranja (faza 1: PROBLEMI → korak S-106 → OK; faza 8: dva nalaza → čovjek bira popravak umjesto dokumentiranog ograničenja → S-809 → dopunska recenzija OK) |
 | Petlja na stvarnoj gradnji | 61/61 koraka; u fazama 0–8 nijedan nije trebao drugi pokušaj (LOG `pokušaji: 1`) |
 | Orkestrator ne vjeruje ni zelenom testu koji može biti slučajan | S-707 (kill-and-reload s pravim `SIGKILL`-om): orkestrator je test pokrenuo još dva puta, uvijek s `cleanTest`, i rezultat upisao u LOG ("INFO — S-707: provjera stabilnosti kill testa") |
@@ -65,7 +66,7 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Alati po ulozi | frontmatter `.claude/agents/*.md`: sub-agenti nemaju Bash, WebFetch ni Agent; recenzent i planer nemaju Write/Edit |
 | Stanje i LOG samo kroz alate | hook odbija izravno pisanje: trace, glavna sesija: `Write state/hook-probe.txt → deny`, `Bash … → deny "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/"`; od `a238137` i kroz kod interpretera te u `runs/` |
 | Alati za čovjeka | `python -m harness.report` (sažetak izvođenja), `python -m harness.recover` (dijagnoza i oporavak), `python -m harness.ci` |
-| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py` (316 testova harnessa ukupno) |
+| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py` (382 testa harnessa ukupno) |
 
 ## 4. Odabir modela (8)
 
@@ -130,10 +131,12 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | CI provjerava i trace | provjera `traces`: ispravan JSONL, neprekinut hash lanac i svako sidro `run: <sesija>@<hash>` iz LOG-a postoji u svom traceu |
 | Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report` (https://github.com/TrulaRajcica/lusql/actions) |
 | Ponovljiva pokretanja harnessa | `python -m harness.evals run` (headless `claude -p` u sandboxu) |
-| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`, Python paketi bez lock datoteke, akcije na glavnoj verziji); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
+| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`; Python paketi iz `harness/requirements.lock`, ali bez hasheva; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
 
-**Otvoreno:** GitHub javlja da su verzije akcija zastarjele (Node.js 20, `actions/setup-java@v4`). Sve
-radi, ali akcije treba podići na novije glavne verzije. Prvi noćni run tek dolazi.
+**Riješeno:** prvi run na GitHubu javio je da su akcije zastarjele (Node.js 20, `actions/setup-java@v4`).
+Podignute su na najnovija izdanja i vezane na commit SHA, a Python paketi na lock datoteku. Svježi venv iz
+lock datoteke dao je točno zaključane verzije (`pip freeze` = lock, `pip check` čist) i brzi CI 9/9.
+**Otvoreno:** run na GitHubu s novim akcijama (nakon pusha) i prvi noćni run.
 
 ## 8. Evaluacija (14)
 
@@ -159,6 +162,7 @@ radi, ali akcije treba podići na novije glavne verzije. Prvi noćni run tek dol
 |---|---|
 | Dnevnik koraka | `LOG.md`: za svaki korak ishod, agent/model, datoteke, test, pokušaji, cijena; uz to ODLUKA/ODSTUPANJE/INFO |
 | Trace svakog poziva | `runs/<sesija>.jsonl`: svaki alat, odluka policyja s razlogom, sub-agent s modelom, tokenima i cijenom |
+| Trace je stablo, ne samo popis | događaj sub-agenta ima `parent_id` = span njegova `subagent.start`. Span je `agent_span_id`, sha256 sesije i agenta, pa ga svaki proces hooka izračuna isto, bez dijeljenog stanja. Iz tracea se tako slaže sesija → sub-agent → alati i odluke policyja; događaji glavne sesije nemaju roditelja. Proba kroz pravi omotač hookova: start, `Read`, odbijeni `curl` i događaj glavne sesije dali su očekivane veze, a lanac je ostao ispravan (5/5). Traceovi gradnje (faze 0–8) nastali su prije ove promjene i imaju `parent_id: null`; ondje se veza slaže preko `agent_id` (svih 857 događaja sub-agenata faze 8 ima svoj `subagent.start`) |
 | Sažetak troška, trajanja i neuspjeha | [`izvodenje.md`](izvodenje.md), generiran iz tracea, LOG-a i stanja (`python -m harness.report`): po fazi, modelu i ulozi; latencija koraka, gatea, planera i ljudskog odobrenja; odbijanja i odstupanja |
 | Promptovi i zašto su takvi | [`prompti.md`](prompti.md): 8 načela, 4 prompta, stvarni brief S-502 iz tracea, povijest izmjena |
 | Odluke | [`odluke/001`](odluke/001-arhitektura-harnessa.md)–[`005`](odluke/005-memorija-provenance-oporavak.md) |

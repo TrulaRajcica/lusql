@@ -57,6 +57,7 @@ def run_gradle(command: Literal["test", "build", "wrapper"], test_filter: str = 
     except GateCommandNotAllowed as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "passed": r.passed, "returncode": r.returncode, "timed_out": r.timed_out,
+            "failure_kind": r.failure_kind, "retriable": r.retriable,
             "duration_s": r.duration_s, "output_tail": r.output_tail}
 
 
