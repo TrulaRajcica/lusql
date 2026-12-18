@@ -129,14 +129,16 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | Okidači | `.githooks/pre-commit` (brze provjere prije svakog commita); `.github/workflows/ci.yml` (push, PR, ručno, **noćno 03:00 UTC**) |
 | Verzionirano i testirano | `harness/tests/test_ci.py` (15 testova: svaka provjera pada kad treba, dvostruko pokretanje daje isti ishod, CI datoteke vode na isti ulaz, pytest iz CI-ja ne nasljeđuje `GIT_*`) |
 | CI provjerava i trace | provjera `traces`: ispravan JSONL, neprekinut hash lanac i svako sidro `run: <sesija>@<hash>` iz LOG-a postoji u svom traceu |
-| Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report` (https://github.com/TrulaRajcica/lusql/actions) |
+| Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report`; i svi kasniji (`ci #2`, `ci #3`) zeleni (https://github.com/TrulaRajcica/lusql/actions) |
 | Ponovljiva pokretanja harnessa | `python -m harness.evals run` (headless `claude -p` u sandboxu) |
 | Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`; Python paketi iz `harness/requirements.lock`, ali bez hasheva; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
 
 **Riješeno:** prvi run na GitHubu javio je da su akcije zastarjele (Node.js 20, `actions/setup-java@v4`).
 Podignute su na najnovija izdanja i vezane na commit SHA, a Python paketi na lock datoteku. Svježi venv iz
 lock datoteke dao je točno zaključane verzije (`pip freeze` = lock, `pip check` čist) i brzi CI 9/9.
-**Otvoreno:** run na GitHubu s novim akcijama (nakon pusha) i prvi noćni run.
+Na GitHubu: `ci #3` (push `26ab37b`, 2026-12-18) zelen za 1 min 30 s, s artefaktom `ci-report` i **bez
+ijednog upozorenja**, dok `ci #1` i `ci #2` (stare akcije) imaju upozorenja o Node.js 20.
+**Otvoreno:** prvi noćni run.
 
 ## 8. Evaluacija (14)
 
