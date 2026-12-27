@@ -4,7 +4,7 @@ Generira ga harness iz `state/plan.json` (ne uređuje se ručno). Svaka promjena
 ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` u tijeku,
 `[!]` blokirano (stop & report), `[ ]` čeka.
 
-**Aktivna faza:** 8 (complete) · **verzija plana:** 11
+**Aktivna faza:** 9 (complete) · **verzija plana:** 13
 
 ## Faze
 
@@ -19,6 +19,7 @@ ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` 
 | 6 | Indeksi | 4 | Testovi ispravnosti indeksa (seq-scan i index scan daju iste rezultate nakon svake mutacije); benchmark pokazuje ubrzanje; plan ispis pokazuje korištenje indeksa; sve niže razine zelene. |
 | 7 | Napredna staza (A: perzistencija ili B: UI) | 5 | A: kill-and-reload test (podaci i shema netaknuti) i load-strategy test (ograničena memorija, ispravno izbacivanje uz radni skup veći od poola) prolaze. B: live demo koji kroz UI izvršava SQL svih razina. Sve niže razine zelene. |
 | 8 | Hardening i dokumentacija | — | Cijeli suite zelen (uključujući adversarial suite); dokumentacija potpuna; demo skripta izvršava razine Pass do 5. |
+| 9 | Održavanje | — | Cijeli build zelen; svaka izmjena ima test |
 
 ## Faza 0 — Inicijalizacija projekta i scaffolding
 
@@ -736,6 +737,22 @@ ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` 
 - **fix budget:** 3 pokušaja / 25 min, zatim stop & report
 
 
+## Faza 9 — Održavanje
+
+**Cilj:** Popravci lanca opskrbe i sitnice nakon završene gradnje
+
+### [x] S-901 — Gradle wrapper provjerava sha256 preuzete distribucije (distributionSha256Sum) uz WrapperChecksumTest
+
+- **goal:** Gradle wrapper odbija preuzetu distribuciju gradle-9.9.3-bin.zip ako joj sha256 ne odgovara službenom, a test štiti prisutnost, oblik i vrijednost hasha te URL distribucije.
+- **sub-agent · model:** build-agent · `claude-haiku-5-5` — Mehanički posao: jedan dodani redak u properties datoteci i jednostavan test čitanja datoteke (kao dokumentacijski koraci S-306, S-610, S-708, S-808). CLAUDE.md: mehanički posao, scaffolding -> Haiku. Nema tihih zamki enginea.
+- **files:** `engine/gradle/wrapper/gradle-wrapper.properties`, `engine/src/test/java/com/algebra/lusql/wrapper/WrapperChecksumTest.java`
+- **interface:** Produkcijski kod se ne mijenja. (a) engine/gradle/wrapper/gradle-wrapper.properties: dodaje se TOČNO jedan novi redak 'distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b' (službeni sha256 za gradle-9.9.3-bin.zip s https://gradle.org/release-checksums/, vrijednost zadana u ugovoru, agent je ne preuzima i ne računa); svih 9 postojećih redaka (distributionBase, distributionPath, distributionUrl s gradle-9.9.3-bin.zip, networkTimeout, retries, retryBackOffMs, validateDistributionUrl, zipStoreBase, zipStorePath) ostaju doslovno isti i istim redoslijedom; datoteka završava znakom novog retka. (b) engine/src/test/java/com/algebra/lusql/wrapper/WrapperChecksumTest.java: package com.algebra.lusql.wrapper (NE paket build: pravilo build/ u engine/.gitignore ignorira svaki direktorij tog imena); JUnit 5 klasa 'class WrapperChecksumTest' s konstantom 'static final String EXPECTED_SHA256 = "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"' i pomoćnom metodom 'private static java.util.Properties load() throws java.io.IOException' koja čita Path.of("gradle/wrapper/gradle-wrapper.properties") (radni direktorij testa je engine/) kroz Files.newBufferedReader i Properties.load. Testovi: '@Test void sha256SumIsPresentAndWellFormed()' (ključ distributionSha256Sum postoji i odgovara regexu ^[0-9a-f]{64}$); '@Test void sha256SumMatchesOfficialChecksum()' (vrijednost je jednaka EXPECTED_SHA256 preko equals()); '@Test void distributionUrlStillPointsToGradle993Bin()' (distributionUrl nakon Properties.load završava na '/gradle-9.9.3-bin.zip'). Test ne koristi mrežu i ne pokreće Gradle. Prethodni pokušaj ostavio je engine/src/test/java/com/algebra/lusql/build/WrapperChecksumTest.java (Git ga ignorira); agent tu datoteku ne dira, briše je čovjek.
+- **depends on:** none
+- **acceptance:** WrapperChecksumTest u paketu com.algebra.lusql.wrapper (radni direktorij engine/) prolazi: distributionSha256Sum postoji, ima točno 64 mala heksadecimalna znaka i jednak je 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b; distributionUrl i dalje pokazuje na gradle-9.9.3-bin.zip. Ostali redci gradle-wrapper.properties su nepromijenjeni (diff pokazuje samo jedan dodani redak). Nova testna datoteka nije ignorirana u Gitu (git status je pokazuje kao nepraćenu). Cijeli build ostaje zelen, nijedan postojeći test nije izmijenjen, a broj testova ne pada. — `./gradlew test --tests *WrapperChecksumTest`
+- **out of scope:** Promjena verzije Gradlea ili distributionUrl; build.gradle(.kts), settings.gradle(.kts) i gradle.properties; wrapper JAR (gradle-wrapper.jar), gradlew i gradlew.bat; .gitignore (engine/.gitignore i korijenski); stara datoteka engine/src/test/java/com/algebra/lusql/build/WrapperChecksumTest.java; preuzimanje distribucije ili računanje hasha; CI konfiguracija; produkcijski kod enginea, dokumentacija i svi postojeći testovi; svi ostali fajlovi.
+- **fix budget:** 2 pokušaja / 10 min, zatim stop & report
+
+
 ## Povijest plana
 
 | Verzija | Promjena | Odobrio | Model | Run | Vrijeme |
@@ -751,3 +768,5 @@ ljudsko odobrenje i bilježi se u povijesti na dnu. Oznake: `[x]` gotovo, `[~]` 
 | 9 | Koraci faze 7, staza A (perzistencija + buffer pool): S-701..S-708; rebuild indeksa iz definicija u katalogu (S-705), load-strategy test (S-704/S-705), kill-and-reload (S-707). | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-15T18:36:27+00:00 |
 | 10 | Koraci faze 8 (Hardening i dokumentacija): S-801..S-808 — dugi AND/OR lanci, redoslijed operacija indeksa, BufferPool read-failure, index_tier.out bajt-identičan (unaprijed odobrena izmjena golden datoteke, samo redoslijed redaka u 2 bloka), adversarial suite, poruke grešaka + ERRORS.md, demo Pass→5 s dva procesa, README + GRAMMAR.md. | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-15T19:30:06+00:00 |
 | 11 | Dodan S-809 (nalazi recenzije faze 8): čiste poruke za --data na običnu datoteku (not a directory / i/o error) i 'row too large' kao SqlException (RowTooLargeException extends IAE). Uveden je StorageEngine.checkRow (default no-op, promjena sučelja), pa Executor INSERT/UPDATE provjeri sve redove prije prvog zapisa. ERRORS.md je dopunjen. Postojeći testovi se ne mijenjaju. | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-15T20:11:43+00:00 |
+| 12 | Održavanje: faza 9 i korak S-901 (sha256 provjera Gradle distribucije u wrapperu) | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-18T17:22:34+00:00 |
+| 13 | S-901: test premješten u paket com.algebra.lusql.wrapper jer engine/.gitignore pravilom build/ ignorira paket build | čovjek (potvrda u Claude Codeu) | claude-opus-5-5 | claude-code | 2026-12-18T17:26:06+00:00 |

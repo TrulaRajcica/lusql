@@ -19,8 +19,8 @@ Refleksija (što je radilo, što nije, što bih promijenio): [`docs/refleksija.m
 
 ## Za ocjenjivača
 
-Stanje: svih 9 faza (0–8) zeleno, 61 korak, 552 testa enginea, razina 5 (staza A: perzistencija i buffer
-pool). Dokazi za dio B po dimenzijama rubrike su u [`docs/dokazi.md`](docs/dokazi.md).
+Stanje: svih 9 faza gradnje (0–8) i faza održavanja 9 zelene, 62 koraka, 555 testova enginea, razina 5 (staza A:
+perzistencija i buffer pool). Dokazi za dio B po dimenzijama rubrike su u [`docs/dokazi.md`](docs/dokazi.md).
 
 ### Isporuke iz specifikacije (§11) → gdje su
 
@@ -137,7 +137,7 @@ Popis je iskren: navodi i ono što **nije** zaključano.
 
 | Ovisnost | Kako je vezana | Pretpostavka i rizik |
 |---|---|---|
-| Gradle | wrapper u repozitoriju (`engine/gradle/wrapper/`), točna verzija 9.9.3, `validateDistributionUrl=true` | nema `distributionSha256Sum`, pa se preuzeta distribucija ne provjerava hashom; vjerujemo HTTPS-u na `services.gradle.org` |
+| Gradle | wrapper u repozitoriju (`engine/gradle/wrapper/`), točna verzija 9.9.3, `validateDistributionUrl=true` i `distributionSha256Sum` (službeni sha256 s gradle.org/release-checksums, korak S-901 u fazi održavanja, test `WrapperChecksumTest`). Wrapper JAR odgovara službenom sha256 (`621008af…`) | provjereno preuzimanjem u prazan `GRADLE_USER_HOME`: s točnim hashem distribucija se prihvaća, a s krivim wrapper odbija ("Verification of Gradle distribution failed"). Hash vrijedi samo za 9.9.3; nadogradnja Gradlea je novi korak s novim hashem |
 | JUnit | `junit-bom` 5.11.4, jedina ovisnost enginea (samo za testove) | Maven Central; engine u produkciji nema vanjskih ovisnosti |
 | JDK | Temurin 21 (`actions/setup-java`), lokalno bilo koji JDK 21 | ponašanje engine testova ne ovisi o izdavaču JDK-a |
 | Python paketi harnessa | točne verzije svih 37 paketa u [`harness/requirements.lock`](harness/requirements.lock) (`anthropic==2.17.0`, `mcp==2.3.0`, `pytest==9.2.0`, …), svaki sa sha256 hashevima s PyPI-ja (100 hasheva: sdist, čisti wheelovi, Linux x86_64 / CPython 3.12 za CI i macOS arm64 / CPython 3.15 lokalno). `scripts/ci.sh` (pa i GitHub CI) instalira s `--require-hashes`, a harness zatim s `--no-deps`, pa pip ništa ne razrješava sam i ne instalira paket kojemu se hash ne slaže (provjereno: krivi hash za `idna` → pip odbija). Testovi `test_lock_datoteka_pokriva_sve_ovisnosti_harnessa` i `test_svaki_paket_u_locku_ima_hash` | vjerujemo PyPI-ju u trenutku zaključavanja (hash dokazuje da se paket od tada nije promijenio, ne da je bio čist). `pip` (nadogradi se pri stvaranju venva) i `setuptools` za build idu po rasponu. Na trećoj platformi instalacija pada umjesto da tiho uzme neprovjeren paket. Promjena verzije = novi commit lock datoteke. Noćni CI hvata pomak okoline koji lock ne pokriva (runner, JDK, Gradle distribucija) |

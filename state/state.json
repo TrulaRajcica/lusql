@@ -1,12 +1,13 @@
 {
   "current_step": null,
-  "overhead_counted_until": "2026-12-15T20:15:38.209+00:00",
-  "phase": 8,
+  "overhead_counted_until": "2026-12-18T17:27:40.838+00:00",
+  "phase": 9,
   "phase_status": "complete",
-  "reason": "faza 8 zatvorena",
+  "reason": "faza 9 zatvorena",
   "steps": {
     "S-001": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-001",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -15,6 +16,7 @@
     },
     "S-002": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-002",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -23,6 +25,7 @@
     },
     "S-003": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-003",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -31,6 +34,7 @@
     },
     "S-004": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-004",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -39,6 +43,7 @@
     },
     "S-101": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-101",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -47,6 +52,7 @@
     },
     "S-102": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-102",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -55,6 +61,7 @@
     },
     "S-103": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-103",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -63,6 +70,7 @@
     },
     "S-104": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-104",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -71,6 +79,7 @@
     },
     "S-105": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-105",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -79,6 +88,7 @@
     },
     "S-106": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-106",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -87,6 +97,7 @@
     },
     "S-201": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-201",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -95,6 +106,7 @@
     },
     "S-202": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-202",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -103,6 +115,7 @@
     },
     "S-203": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-203",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -111,6 +124,7 @@
     },
     "S-204": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-204",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -119,6 +133,7 @@
     },
     "S-301": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-301",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -127,6 +142,7 @@
     },
     "S-302": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-302",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -135,6 +151,7 @@
     },
     "S-303": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-303",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -143,6 +160,7 @@
     },
     "S-304": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-304",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -151,6 +169,7 @@
     },
     "S-305": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-305",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -159,6 +178,7 @@
     },
     "S-306": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-306",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -167,6 +187,7 @@
     },
     "S-401": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-401",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -175,6 +196,7 @@
     },
     "S-402": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-402",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -183,6 +205,7 @@
     },
     "S-403": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-403",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -191,6 +214,7 @@
     },
     "S-404": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-404",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -199,6 +223,7 @@
     },
     "S-405": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-405",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -207,6 +232,7 @@
     },
     "S-406": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-406",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -215,6 +241,7 @@
     },
     "S-407": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-407",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -223,6 +250,7 @@
     },
     "S-408": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-408",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -231,6 +259,7 @@
     },
     "S-409": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-409",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -239,6 +268,7 @@
     },
     "S-501": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-501",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -247,6 +277,7 @@
     },
     "S-502": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-502",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -255,6 +286,7 @@
     },
     "S-503": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-503",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -263,6 +295,7 @@
     },
     "S-504": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-504",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -271,6 +304,7 @@
     },
     "S-505": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-505",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -279,6 +313,7 @@
     },
     "S-601": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-601",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -287,6 +322,7 @@
     },
     "S-602": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-602",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -295,6 +331,7 @@
     },
     "S-603": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-603",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -303,6 +340,7 @@
     },
     "S-604": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-604",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -311,6 +349,7 @@
     },
     "S-605": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-605",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -319,6 +358,7 @@
     },
     "S-606": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-606",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -327,6 +367,7 @@
     },
     "S-607": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-607",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -335,6 +376,7 @@
     },
     "S-608": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-608",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -343,6 +385,7 @@
     },
     "S-609": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-609",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -351,6 +394,7 @@
     },
     "S-610": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-610",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -359,6 +403,7 @@
     },
     "S-701": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-701",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -367,6 +412,7 @@
     },
     "S-702": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-702",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -375,6 +421,7 @@
     },
     "S-703": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-703",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -383,6 +430,7 @@
     },
     "S-704": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-704",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -391,6 +439,7 @@
     },
     "S-705": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-705",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -399,6 +448,7 @@
     },
     "S-706": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-706",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -407,6 +457,7 @@
     },
     "S-707": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-707",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -415,6 +466,7 @@
     },
     "S-708": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-708",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -423,6 +475,7 @@
     },
     "S-801": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-801",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -431,6 +484,7 @@
     },
     "S-802": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-802",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -439,6 +493,7 @@
     },
     "S-803": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-803",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -447,6 +502,7 @@
     },
     "S-804": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-804",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -455,6 +511,7 @@
     },
     "S-805": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-805",
       "last_error": null,
       "model": "claude-opus-5-5",
@@ -463,6 +520,7 @@
     },
     "S-806": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-806",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -471,6 +529,7 @@
     },
     "S-807": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-807",
       "last_error": null,
       "model": "claude-sonnet-5-5",
@@ -479,6 +538,7 @@
     },
     "S-808": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-808",
       "last_error": null,
       "model": "claude-haiku-5-5",
@@ -487,17 +547,27 @@
     },
     "S-809": {
       "attempts": 1,
+      "cost_usd": 0.0,
       "id": "S-809",
       "last_error": null,
       "model": "claude-opus-5-5",
       "started_at": "2026-12-15T20:11:45+00:00",
       "status": "done"
+    },
+    "S-901": {
+      "attempts": 1,
+      "cost_usd": 0.006356,
+      "id": "S-901",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-18T17:22:37+00:00",
+      "status": "done"
     }
   },
-  "tests_executed": 552,
+  "tests_executed": 555,
   "tests_skipped": 0,
-  "total_cost_usd": 53.878005,
-  "updated_at": "2026-12-15T20:16:12+00:00",
+  "total_cost_usd": 54.317902000000004,
+  "updated_at": "2026-12-27T11:51:16+00:00",
   "updated_by": "claude-code",
-  "version": 143
+  "version": 149
 }

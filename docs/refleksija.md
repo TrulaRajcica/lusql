@@ -5,7 +5,7 @@
 
 ## Ukratko
 
-Engine je prošao svih 9 faza (0–8): 61 korak, 552 testa, tri golden skripte i demo od razine Pass do 5,
+Engine je prošao svih 9 faza gradnje (0–8) i jednu fazu održavanja: 62 koraka, 555 testova, tri golden skripte i demo od razine Pass do 5,
 uključujući perzistenciju i buffer pool (staza A). Nijedan redak enginea nije napisan ručno. Svaki korak je
 napisao sub-agent, a zatvorio ga je gate koji pokreće harness, ne model. Gradnja je stajala $53.88
 API-ekvivalenta ([`izvodenje.md`](izvodenje.md)). Najzanimljivije je bilo to što su najvrjednije stvari nastale iz grešaka
@@ -112,6 +112,26 @@ privremenoj mapi zato je pisao u **pravi** repozitorij: postavio je `core.bare=t
 Pouka: mehanizam koji štiti (pre-commit CI) je isto kod s nuspojavama i treba ga testirati u okolini u kojoj
 stvarno radi, ne samo ručno iz terminala. Treba gledati i mjesta gdje se zaštita pokreće: unutar git
 hooka okolina nije ista kao u terminalu.
+
+### Drugi incident: venv koji je zaključao sve sesije
+
+Za pre-commit u worktreeju napravio sam simboličku vezu `harness/.venv` na glavni venv. Pravilo `.venv/` u
+`.gitignore` ima kosu crtu na kraju, pa hvata samo direktorije, a veza nije direktorij. `git add -A` ju je
+zato commitao. Kad sam granu spojio u main, Git je ignorirani pravi venv smatrao zamjenjivim: obrisao ga je i
+stavio vezu koja pokazuje sama na sebe.
+
+- **Što se dogodilo:** omotač hookova (G5) nije našao interpreter i zatvorio se. Svaki poziv alata u mojoj
+  sesiji i u sesiji S-901 bio je odbijen, uključujući i zaustavljanje. MCP server se nije mogao spojiti.
+- **Što nije:** nijedna radnja nije prošla bez kontrole. Zaštita je zakazala sigurno, a ne otvoreno, što
+  je razlog zašto je G5 napravljen.
+- **Popravak** je napravio čovjek iz terminala: pokvarenu vezu je sklonio, a `scripts/ci.sh` je stvorio
+  novi venv iz lock datoteke s hashevima (9/9). Uzrok je uklonjen: pravilo je sad `.venv`, a
+  `test_repo_higijena.py` pada ako venv uđe u Git.
+- **Moja greška u dijagnozi:** prvo sam okrivio `git worktree remove --force`. Pravi uzrok pokazao je tek
+  `git status` (` D harness/.venv`), kad su alati opet radili.
+
+Pouka: zaštita koja se zatvara pri kvaru mora imati put popravka koji ne ovisi o njoj. Ovdje je to bio
+terminal i `scripts/ci.sh`. Uz to, `.gitignore` pravilo s kosom crtom ne hvata simboličke veze.
 
 ## 4. Trenja koja smo prihvatili
 

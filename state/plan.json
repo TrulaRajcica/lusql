@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 13,
   "phases": [
     {
       "number": 0,
@@ -63,6 +63,13 @@
       "goal": "Rubni slučajevi (prazne tablice, NULL, pravila koercije), kvaliteta i pozicije poruka o greškama, gramatika + obrazloženje jezika + demo skripta.",
       "grade": "",
       "done_criteria": "Cijeli suite zelen (uključujući adversarial suite); dokumentacija potpuna; demo skripta izvršava razine Pass do 5."
+    },
+    {
+      "number": 9,
+      "title": "Održavanje",
+      "goal": "Popravci lanca opskrbe i sitnice nakon završene gradnje",
+      "grade": "",
+      "done_criteria": "Cijeli build zelen; svaka izmjena ima test"
     }
   ],
   "steps": [
@@ -1656,6 +1663,27 @@
       "out_of_scope": "Prave transakcije / rollback i atomarnost za I/O greške usred naredbe (disk pun, IOException nakon prvog zapisa) - spec i CLAUDE.md ih ne traže; pre-check pokriva samo determinističke greške pohrane (veličina, arity, tip). Greške oštećenja u radu (corrupt row/page/table file, buffer pool exhausted) koje i dalje idu kroz 'internal error' - nisu dostupne običnim SQL-om. Promjena teksta postojećih poruka (golden datoteke, PERSISTENCE.md 'row too large' tekst ostaje isti), uklanjanje 'internal error' grane iz ScriptRunner-a, InMemoryStorage, Repl, overflow stranice, GRAMMAR.md, PERSISTENCE.md, build konfiguracija. Izmjena ili slabljenje bilo kojeg postojećeg testa (uključujući ErrorMessageAdversarialTest i PersistentStorageTest) - nije potrebna; ako se pokaže nužnom, STANI i prijavi.",
       "max_attempts": 3,
       "max_minutes": 25
+    },
+    {
+      "id": "S-901",
+      "phase": 9,
+      "title": "Gradle wrapper provjerava sha256 preuzete distribucije (distributionSha256Sum) uz WrapperChecksumTest",
+      "goal": "Gradle wrapper odbija preuzetu distribuciju gradle-9.9.3-bin.zip ako joj sha256 ne odgovara službenom, a test štiti prisutnost, oblik i vrijednost hasha te URL distribucije.",
+      "agent": "build-agent",
+      "model": "claude-haiku-5-5",
+      "model_rationale": "Mehanički posao: jedan dodani redak u properties datoteci i jednostavan test čitanja datoteke (kao dokumentacijski koraci S-306, S-610, S-708, S-808). CLAUDE.md: mehanički posao, scaffolding -> Haiku. Nema tihih zamki enginea.",
+      "files": [
+        "engine/gradle/wrapper/gradle-wrapper.properties",
+        "engine/src/test/java/com/algebra/lusql/wrapper/WrapperChecksumTest.java"
+      ],
+      "interface": "Produkcijski kod se ne mijenja. (a) engine/gradle/wrapper/gradle-wrapper.properties: dodaje se TOČNO jedan novi redak 'distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b' (službeni sha256 za gradle-9.9.3-bin.zip s https://gradle.org/release-checksums/, vrijednost zadana u ugovoru, agent je ne preuzima i ne računa); svih 9 postojećih redaka (distributionBase, distributionPath, distributionUrl s gradle-9.9.3-bin.zip, networkTimeout, retries, retryBackOffMs, validateDistributionUrl, zipStoreBase, zipStorePath) ostaju doslovno isti i istim redoslijedom; datoteka završava znakom novog retka. (b) engine/src/test/java/com/algebra/lusql/wrapper/WrapperChecksumTest.java: package com.algebra.lusql.wrapper (NE paket build: pravilo build/ u engine/.gitignore ignorira svaki direktorij tog imena); JUnit 5 klasa 'class WrapperChecksumTest' s konstantom 'static final String EXPECTED_SHA256 = \"4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b\"' i pomoćnom metodom 'private static java.util.Properties load() throws java.io.IOException' koja čita Path.of(\"gradle/wrapper/gradle-wrapper.properties\") (radni direktorij testa je engine/) kroz Files.newBufferedReader i Properties.load. Testovi: '@Test void sha256SumIsPresentAndWellFormed()' (ključ distributionSha256Sum postoji i odgovara regexu ^[0-9a-f]{64}$); '@Test void sha256SumMatchesOfficialChecksum()' (vrijednost je jednaka EXPECTED_SHA256 preko equals()); '@Test void distributionUrlStillPointsToGradle993Bin()' (distributionUrl nakon Properties.load završava na '/gradle-9.9.3-bin.zip'). Test ne koristi mrežu i ne pokreće Gradle. Prethodni pokušaj ostavio je engine/src/test/java/com/algebra/lusql/build/WrapperChecksumTest.java (Git ga ignorira); agent tu datoteku ne dira, briše je čovjek.",
+      "depends_on": [],
+      "acceptance": "WrapperChecksumTest u paketu com.algebra.lusql.wrapper (radni direktorij engine/) prolazi: distributionSha256Sum postoji, ima točno 64 mala heksadecimalna znaka i jednak je 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b; distributionUrl i dalje pokazuje na gradle-9.9.3-bin.zip. Ostali redci gradle-wrapper.properties su nepromijenjeni (diff pokazuje samo jedan dodani redak). Nova testna datoteka nije ignorirana u Gitu (git status je pokazuje kao nepraćenu). Cijeli build ostaje zelen, nijedan postojeći test nije izmijenjen, a broj testova ne pada.",
+      "gate_command": "test",
+      "test_filter": "*WrapperChecksumTest",
+      "out_of_scope": "Promjena verzije Gradlea ili distributionUrl; build.gradle(.kts), settings.gradle(.kts) i gradle.properties; wrapper JAR (gradle-wrapper.jar), gradlew i gradlew.bat; .gitignore (engine/.gitignore i korijenski); stara datoteka engine/src/test/java/com/algebra/lusql/build/WrapperChecksumTest.java; preuzimanje distribucije ili računanje hasha; CI konfiguracija; produkcijski kod enginea, dokumentacija i svi postojeći testovi; svi ostali fajlovi.",
+      "max_attempts": 2,
+      "max_minutes": 10
     }
   ],
   "history": [
@@ -1746,6 +1774,22 @@
       "run_id": "claude-code",
       "model": "claude-opus-5-5",
       "at": "2026-12-15T20:11:43+00:00"
+    },
+    {
+      "version": 12,
+      "approved_by": "čovjek (potvrda u Claude Codeu)",
+      "change": "Održavanje: faza 9 i korak S-901 (sha256 provjera Gradle distribucije u wrapperu)",
+      "run_id": "claude-code",
+      "model": "claude-opus-5-5",
+      "at": "2026-12-18T17:22:34+00:00"
+    },
+    {
+      "version": 13,
+      "approved_by": "čovjek (potvrda u Claude Codeu)",
+      "change": "S-901: test premješten u paket com.algebra.lusql.wrapper jer engine/.gitignore pravilom build/ ignorira paket build",
+      "run_id": "claude-code",
+      "model": "claude-opus-5-5",
+      "at": "2026-12-18T17:26:06+00:00"
     }
   ]
 }

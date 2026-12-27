@@ -1084,3 +1084,73 @@ Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak
 - **cijena:** $0.1154
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: —. Trošak koraka faze $8.2711; sub-agenti izvan koraka: reviewer $0.1154; ukupno projekt $53.8780.
+
+## PLAN — Plan v12 odobren   (2026-12-18 17:22 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.3789
+- **run:** —
+- **bilješke:** Održavanje: faza 9 i korak S-901 (sha256 provjera Gradle distribucije u wrapperu). Održavanje nakon završene gradnje: otvorena faza 9. Koraka u aktivnoj fazi 9: 1. Sub-agenti izvan koraka: planner $0.3789.
+
+## PLAN — Plan v13 odobren   (2026-12-18 17:26 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** S-901: test premješten u paket com.algebra.lusql.wrapper jer engine/.gitignore pravilom build/ ignorira paket build. Koraka u aktivnoj fazi 9: 1. Sub-agenti izvan koraka: —.
+
+## S-901 — Gradle wrapper provjerava sha256 preuzete distribucije (distributionSha256Sum) uz WrapperChecksumTest   (2026-12-18 17:26 UTC)
+- **ishod:** PASS
+- **agent / model:** build-agent / claude-haiku-5-5
+- **promijenjeno:** engine/gradle/wrapper/gradle-wrapper.properties, engine/src/test/java/com/algebra/lusql/wrapper/WrapperChecksumTest.java
+- **test:** `./gradlew test --tests *WrapperChecksumTest && ./gradlew test` → test: zeleno (1.0s) / test: zeleno (11.2s)
+- **pokušaji:** 1
+- **cijena:** $0.0064
+- **run:** d9215a51-61ff-43c6-9f9a-e08955aef376@2d20c66857985ae4
+- **bilješke:** Dodan distributionSha256Sum (službeni sha256 za gradle-9.9.3-bin.zip) u gradle-wrapper.properties, ostalih 9 redaka nepromijenjeno; WrapperChecksumTest u paketu com.algebra.lusql.wrapper provjerava prisutnost, oblik i vrijednost hasha te distributionUrl. Test premješten iz paketa build jer ga engine/.gitignore ignorira (plan v13). (tokeni ulaz 20 + cache čitanje 113043 + cache upis 25985, izlaz 3950)
+
+## INFO — Recenzija faze 9: OK   (2026-12-18 17:27 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Bez nalaza. gradle-wrapper.properties: 9 izvornih redaka nepromijenjeno + distributionSha256Sum (vrijednost iz ugovora), distributionUrl i dalje gradle-9.9.3-bin.zip. WrapperChecksumTest u paketu com.algebra.lusql.wrapper ima 3 testa iz ugovora, bez mreže. Paket test/.../build/ uklonjen (čovjek je obrisao ignoriranu datoteku iz prvog dijela pokušaja). Nema @Disabled/assume ni izmjena izvan opsega; cijeli test suite zelen.
+
+## FAZA 9 — Phase gate CRVEN   (2026-12-18 17:28 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → CRVENO
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** ČUVAR TESTOVA: broj izvršenih testova pao je s 558 na 555. Testovi se ne smiju isključivati, preskakati ni brisati da bi gate prošao (CLAUDE.md, pravilo 4). Ako je smanjenje namjerno, to odobrava čovjek.
+
+## ODLUKA — Čuvar testova: baza spuštena uz ljudsku odluku   (2026-12-27 11:50 UTC)
+- **ishod:** INFO
+- **agent / model:** čovjek (harness.recover --accept-tests) / —
+- **promijenjeno:** —
+- **test:** `./gradlew cleanTest build` → zeleno (15.0s)
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** izvršeni testovi 558 → 555, preskočeni 0 → 0. Razlog: S-901: obrisana kopija WrapperChecksumTest iz paketa build koji Git ignorira; stvarni broj je 552 + 3
+
+## FAZA 9 — Faza zelena i zatvorena   (2026-12-27 11:51 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (11.6s)
+- **pokušaji:** 0
+- **cijena:** $0.0546
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: —. Trošak koraka faze $0.0064; sub-agenti izvan koraka: reviewer $0.0546; ukupno projekt $54.3179.

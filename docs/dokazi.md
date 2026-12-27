@@ -12,14 +12,14 @@ naredbama na kraju.
 
 | Gradnja | |
 |---|---|
-| faze | svih 9 (0–8) zelene i zatvorene uz ljudsko odobrenje; staza A (perzistencija i buffer pool) |
-| koraci | 61, svi zeleni iz prvog pokušaja; svaki je prošao gate koji pokreće harness |
-| testovi enginea | 552 (0 preskočenih); tri golden skripte bajt-identične i kroz `./gradlew run` na čistom klonu |
-| plan | 11 verzija, svaka odobrena od čovjeka |
+| faze | svih 9 faza gradnje (0–8) i faza održavanja 9 zelene i zatvorene uz ljudsko odobrenje; staza A (perzistencija i buffer pool) |
+| koraci | 62 (61 gradnje + S-901 održavanja), svi zeleni iz prvog pokušaja; svaki je prošao gate koji pokreće harness |
+| testovi enginea | 555 (0 preskočenih; 552 na kraju faze 8 + 3 iz S-901); tri golden skripte bajt-identične i kroz `./gradlew run` na čistom klonu |
+| plan | 13 verzija, svaka odobrena od čovjeka (v12–v13: faza održavanja) |
 | trace | 6 458 događaja u `runs/*.jsonl` (u commitu `a83ab39`): 9 sesija gradnje (po jedna za faze 0–8) + sesija u kojoj su građeni harness i evali; od `a238137` svaki događaj je ulančan hashom (1 186 u lancu, 9 sidara iz LOG-a potvrđeno) |
-| stanje | 143 verzije s checkpointom (`state/checkpoints/`) |
-| LOG | 107 upisa (61 korak, 11 PLAN, 9 FAZA, 8 ODLUKA, 6 ODSTUPANJE, 12 INFO), append-only uz hash |
-| trošak | $53.88 API-ekvivalenta (pretplata); po fazi, modelu i ulozi u [`izvodenje.md`](izvodenje.md) |
+| stanje | 149 verzija s checkpointom (`state/checkpoints/`) |
+| LOG | 114 upisa (62 koraka, 13 PLAN, 11 FAZA, 9 ODLUKA, 6 ODSTUPANJE, 13 INFO), append-only uz hash |
+| trošak | $54.32 API-ekvivalenta (pretplata; gradnja $53.88, održavanje $0.44); po fazi, modelu i ulozi u [`izvodenje.md`](izvodenje.md) |
 
 ---
 
@@ -34,7 +34,7 @@ naredbama na kraju.
 | Promjena plana traži čovjeka | `plan_save` je `ask` u `.claude/settings.json`; u traceu je 11 `ask` događaja za `plan_save`; LOG: 11 upisa "PLAN — Plan vN odobren" |
 | Plan se mijenja na temelju nalaza | v3 dodaje S-106 nakon nalaza recenzije faze 1 (LOG: "ODSTUPANJE — Recenzija faze 1: PROBLEMI", pa S-106); v11 dodaje S-809 nakon recenzije faze 8 (dvije poruke grešaka s imenom Java klase odnosno "internal error"), uz promjenu sučelja `StorageEngine.checkRow` koju je čovjek odobrio |
 | Čitljiva verzija | `PLAN.md` (generira ga harness, ne piše se ručno) |
-| Održavanje nakon gradnje | kad je faza 8 zatvorena, plan smije dodati fazu održavanja (broj > 8, koraci S-9NN), uz isto ljudsko odobrenje; `plan_save` je otvara, a korak ide istim tijekom (gate, fix budžet, phase gate). Faze iz specifikacije se ne otvaraju ponovno (`workflow._maintenance_phase`; `tests/test_odrzavanje.py`; uputa u [`/lusql-plan`](../.claude/skills/lusql-plan/SKILL.md)) |
+| Održavanje nakon gradnje | kad je faza 8 zatvorena, plan smije dodati fazu održavanja (broj > 8, koraci S-9NN), uz isto ljudsko odobrenje; `plan_save` je otvara, a korak ide istim tijekom (gate, fix budžet, phase gate). Faze iz specifikacije se ne otvaraju ponovno (`workflow._maintenance_phase`; `tests/test_odrzavanje.py`; uputa u [`/lusql-plan`](../.claude/skills/lusql-plan/SKILL.md)). Upotrijebljeno jednom: plan v12 otvorio je fazu 9 s korakom S-901 (hash Gradle distribucije), v13 je premjestio test iz paketa koji Git ignorira; S-901 PASS (Haiku, 1 pokušaj, $0.006), recenzija OK, faza 9 zatvorena uz odobrenje |
 
 **Otvoreno:** ništa bitno.
 
@@ -53,6 +53,7 @@ naredbama na kraju.
 | Orkestrator ne vjeruje ni zelenom testu koji može biti slučajan | S-707 (kill-and-reload s pravim `SIGKILL`-om): orkestrator je test pokrenuo još dva puta, uvijek s `cleanTest`, i rezultat upisao u LOG ("INFO — S-707: provjera stabilnosti kill testa") |
 | Gate ne prihvaća manje testova | od `a238137` **čuvar testova** u `step_finish` i `phase_complete`: crveno ako broj izvršenih testova padne ili broj preskočenih poraste u odnosu na zadnji zeleni gate (`tests/test_g1_g3.py`); u fazi 8 je radio na stvarnoj gradnji: prvi zeleni gate (S-801) postavio je bazu na 481, a zatim je rasla nakon svakog koraka, 486 → 490 → 492 → 519 → 532 → 537 → 544 → 552, bez ijednog pada i s 0 preskočenih (`tests_executed` u `state/checkpoints/v00125..v00142`) |
 | Čuvar testova ne broji ono što Git ne vidi; nižu bazu odobrava samo čovjek | S-901 (faza 9): prvi dio koraka stavio je test u paket `build`, koji `engine/.gitignore` ignorira. Sesija je to uhvatila prije `step_finish`, a plan v13 premjestio je test. Gate je ipak već bio izbrojio obje kopije (558 umjesto 555), pa je čuvar odbio zatvaranje faze, s pravom. Dorada: čuvar sad ruši gate dok postoji testna datoteka koju Git ignorira (`gate.ignored_test_files`), a nižu bazu odobrava samo čovjek iz terminala, `python -m harness.recover --accept-tests "razlog"`. Taj alat broj mjeri sam (cijeli build) i nije MCP alat (`tests/test_cuvar_testova.py`, 10 testova) |
+| Fail-closed omotač na stvarnom kvaru | 2026-12-18: simbolička veza `harness/.venv` iz worktreeja ušla je u commit (pravilo `.venv/` hvatalo je samo direktorije), a spajanje je u glavnoj kopiji zamijenilo pravi venv vezom na samu sebe. Svi hookovi su se zatvorili (G5) i odbijali svaki poziv alata u obje sesije, a MCP server se nije mogao spojiti (`ELOOP`). Ništa nije prošlo bez kontrole. Čovjek je venv ponovno stvorio (`scripts/ci.sh`, iz lock datoteke s hashevima), a uzrok je uklonjen: `.gitignore` sad hvata `.venv` u svakom obliku, i test `test_repo_higijena.py` pada ako venv uđe u Git |
 | Sub-agent prijavljuje, ne prešućuje | LOG faze 8: ODSTUPANJE S-802 (test koji na starom kodu nije padao ostaje kao regresijska zaštita), ODSTUPANJE S-806 (dva nalaza izvan opsega, nisu popravljana na svoju ruku), INFO S-801 (ograničenje zaštitne mreže, ušlo u README) |
 
 **Napomena:** stvarna gradnja nije trebala popravke, pa su grane petlje "crveni gate", "eskalacija" i
@@ -68,7 +69,7 @@ označeno kao `injected fault`) i jediničnim testovima.
 | Alati po ulozi | frontmatter `.claude/agents/*.md`: sub-agenti nemaju Bash, WebFetch ni Agent; recenzent i planer nemaju Write/Edit |
 | Stanje i LOG samo kroz alate | hook odbija izravno pisanje: trace, glavna sesija: `Write state/hook-probe.txt → deny`, `Bash … → deny "ljuska ne smije mijenjati engine/, LOG.md, PLAN.md ni state/"`; od `a238137` i kroz kod interpretera te u `runs/` |
 | Alati za čovjeka | `python -m harness.report` (sažetak izvođenja), `python -m harness.recover` (dijagnoza i oporavak), `python -m harness.ci` |
-| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py`, `test_odrzavanje.py`, `test_cuvar_testova.py` (397 testova harnessa ukupno) |
+| Testovi alata | `harness/tests/test_mcp.py`, `test_tools.py`, `test_hooks.py`, `test_policy.py`, `test_g1_g3.py`, `test_trace.py`, `test_recover.py`, `test_report.py`, `test_g4_g5.py`, `test_dorade_b.py`, `test_odrzavanje.py`, `test_cuvar_testova.py`, `test_repo_higijena.py` (399 testova harnessa ukupno) |
 
 ## 4. Odabir modela (8)
 
@@ -134,7 +135,7 @@ sesija je nastavila iz stanja na disku, s točno 2 pokušaja i jednim PASS-om
 | CI provjerava i trace | provjera `traces`: ispravan JSONL, neprekinut hash lanac i svako sidro `run: <sesija>@<hash>` iz LOG-a postoji u svom traceu |
 | Radi u praksi | svaki commit od `02daab1` nadalje prošao je pre-commit CI (9/9); puni CI na čistom klonu dvaput zaredom 10/10; **na GitHubu** prvi run (`ci #1`, push `f88921d`, 2026-12-18) zelen za 1 min 46 s, s artefaktom `ci-report`; i svi kasniji (`ci #2`, `ci #3`) zeleni (https://github.com/TrulaRajcica/lusql/actions) |
 | Ponovljiva pokretanja harnessa | `python -m harness.evals run` (headless `claude -p` u sandboxu) |
-| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle bez `distributionSha256Sum`; Python paketi iz `harness/requirements.lock` sa sha256 hashevima i `--require-hashes`; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
+| Lanac opskrbe, obavijest o padu, ručni oporavak | [`README.md`](../README.md), odjeljci "Lanac opskrbe", "Kad CI padne" i "Ručni oporavak": što je zaključano, a što nije (Gradle s `distributionSha256Sum`, provjereno preuzimanjem i negativnom probom; Python paketi iz `harness/requirements.lock` sa sha256 hashevima i `--require-hashes`; akcije vezane na commit SHA); pre-commit zaustavlja commit, GitHub šalje e-mail i ostavlja `ci-report.json`; oporavak kroz `harness.recover`; izlazni kodovi testirani (`test_ci.py::test_izlazni_kodovi`) |
 
 **Riješeno:** prvi run na GitHubu javio je da su akcije zastarjele (Node.js 20, `actions/setup-java@v4`).
 Podignute su na najnovija izdanja i vezane na commit SHA, a Python paketi na lock datoteku sa sha256 hashevima. Svježi venv
