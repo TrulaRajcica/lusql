@@ -12,14 +12,14 @@ naredbama na kraju.
 
 | Gradnja | |
 |---|---|
-| faze | svih 9 faza gradnje (0–8) i faza održavanja 9 zelene i zatvorene uz ljudsko odobrenje; staza A (perzistencija i buffer pool) |
-| koraci | 62 (61 gradnje + S-901 održavanja), svi zeleni iz prvog pokušaja; svaki je prošao gate koji pokreće harness |
-| testovi enginea | 555 (0 preskočenih; 552 na kraju faze 8 + 3 iz S-901); tri golden skripte bajt-identične i kroz `./gradlew run` na čistom klonu |
-| plan | 13 verzija, svaka odobrena od čovjeka (v12–v13: faza održavanja) |
+| faze | svih 9 faza gradnje (0–8) i faze održavanja 9–10 zelene i zatvorene uz ljudsko odobrenje; obje grade-5 staze: A (perzistencija i buffer pool, faza 7) i B (web konzola, faza 10) |
+| koraci | 68 (61 gradnje + S-901 + S-1001..S-1006 održavanja), svi zeleni iz prvog pokušaja; svaki je prošao gate koji pokreće harness |
+| testovi enginea | 601 (0 preskočenih; 552 na kraju faze 8 + 3 iz S-901 + 46 iz faze 10); tri golden skripte bajt-identične i kroz `./gradlew run` na čistom klonu |
+| plan | 14 verzija, svaka odobrena od čovjeka (v12–v13: faza održavanja 9, v14: faza 10) |
 | trace | 6 458 događaja u `runs/*.jsonl` (u commitu `a83ab39`): 9 sesija gradnje (po jedna za faze 0–8) + sesija u kojoj su građeni harness i evali; od `a238137` svaki događaj je ulančan hashom (1 186 u lancu, 9 sidara iz LOG-a potvrđeno) |
-| stanje | 149 verzija s checkpointom (`state/checkpoints/`) |
-| LOG | 114 upisa (62 koraka, 13 PLAN, 11 FAZA, 9 ODLUKA, 6 ODSTUPANJE, 13 INFO), append-only uz hash |
-| trošak | $54.32 API-ekvivalenta (pretplata; gradnja $53.88, održavanje $0.44); po fazi, modelu i ulozi u [`izvodenje.md`](izvodenje.md) |
+| stanje | 163 verzije s checkpointom (`state/checkpoints/`) |
+| LOG | 124 upisa (68 koraka, 14 PLAN, 12 FAZA, 10 ODLUKA, 6 ODSTUPANJE, 14 INFO), append-only uz hash |
+| trošak | $58.59 API-ekvivalenta (pretplata; gradnja $53.88, održavanje $4.71: faza 9 $0.44, faza 10 $4.27); po fazi, modelu i ulozi u [`izvodenje.md`](izvodenje.md) |
 
 ---
 
@@ -34,7 +34,7 @@ naredbama na kraju.
 | Promjena plana traži čovjeka | `plan_save` je `ask` u `.claude/settings.json`; u traceu je 11 `ask` događaja za `plan_save`; LOG: 11 upisa "PLAN — Plan vN odobren" |
 | Plan se mijenja na temelju nalaza | v3 dodaje S-106 nakon nalaza recenzije faze 1 (LOG: "ODSTUPANJE — Recenzija faze 1: PROBLEMI", pa S-106); v11 dodaje S-809 nakon recenzije faze 8 (dvije poruke grešaka s imenom Java klase odnosno "internal error"), uz promjenu sučelja `StorageEngine.checkRow` koju je čovjek odobrio |
 | Čitljiva verzija | `PLAN.md` (generira ga harness, ne piše se ručno) |
-| Održavanje nakon gradnje | kad je faza 8 zatvorena, plan smije dodati fazu održavanja (broj > 8, koraci S-9NN), uz isto ljudsko odobrenje; `plan_save` je otvara, a korak ide istim tijekom (gate, fix budžet, phase gate). Faze iz specifikacije se ne otvaraju ponovno (`workflow._maintenance_phase`; `tests/test_odrzavanje.py`; uputa u [`/lusql-plan`](../.claude/skills/lusql-plan/SKILL.md)). Upotrijebljeno jednom: plan v12 otvorio je fazu 9 s korakom S-901 (hash Gradle distribucije), v13 je premjestio test iz paketa koji Git ignorira; S-901 PASS (Haiku, 1 pokušaj, $0.006), recenzija OK, faza 9 zatvorena uz odobrenje |
+| Održavanje nakon gradnje | kad je faza 8 zatvorena, plan smije dodati fazu održavanja (broj > 8, koraci S-9NN, S-10NN…), uz isto ljudsko odobrenje; `plan_save` je otvara, a korak ide istim tijekom (gate, fix budžet, phase gate). Faze iz specifikacije se ne otvaraju ponovno (`workflow._maintenance_phase`; `tests/test_odrzavanje.py`; uputa u [`/lusql-plan`](../.claude/skills/lusql-plan/SKILL.md)). Upotrijebljeno jednom: plan v12 otvorio je fazu 9 s korakom S-901 (hash Gradle distribucije), v13 je premjestio test iz paketa koji Git ignorira; S-901 PASS (Haiku, 1 pokušaj, $0.006), recenzija OK, faza 9 zatvorena uz odobrenje. Drugi put: plan v14 otvorio je fazu 10 (staza B, web konzola) sa 6 koraka. Validator prije toga nije primao četveroznamenkaste ID-ove; dorada `plan.py`/`mcp_server.py`/`workflow.py` (ID `S-(faza)(NN)`, sortiranje po fazi pa ID-u) ima test cijelog tijeka faze 10 u `tests/test_odrzavanje.py`. Svih 6 koraka PASS iz prvog pokušaja (5× Sonnet, 1× Haiku), recenzija OK s tri nalaza bez blokade (Host zaglavlje se ne provjerava; prekinuta veza ostaje bez odgovora; `Error` postaje 500), faza 10 zatvorena uz odobrenje |
 
 **Otvoreno:** ništa bitno.
 

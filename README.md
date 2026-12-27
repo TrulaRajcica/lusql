@@ -19,8 +19,9 @@ Refleksija (što je radilo, što nije, što bih promijenio): [`docs/refleksija.m
 
 ## Za ocjenjivača
 
-Stanje: svih 9 faza gradnje (0–8) i faza održavanja 9 zelene, 62 koraka, 555 testova enginea, razina 5 (staza A:
-perzistencija i buffer pool). Dokazi za dio B po dimenzijama rubrike su u [`docs/dokazi.md`](docs/dokazi.md).
+Stanje: svih 9 faza gradnje (0–8) i faze održavanja 9–10 zelene, 68 koraka, 601 test enginea. Napravljene su
+obje grade-5 staze: A (perzistencija i buffer pool, faza 7) i B (web konzola nad `Engine` fasadom, faza 10;
+pokretanje u [`engine/README.md`](engine/README.md)). Dokazi za dio B po dimenzijama rubrike su u [`docs/dokazi.md`](docs/dokazi.md).
 
 ### Isporuke iz specifikacije (§11) → gdje su
 
@@ -34,6 +35,7 @@ perzistencija i buffer pool). Dokazi za dio B po dimenzijama rubrike su u [`docs
 | Automatizacija i evaluacija: skill ili okidač, eval skup i pravila bodovanja, reprezentativni traceovi, ponovljeni runovi, sažetak troška/latencije/neuspjeha | skillovi `/lusql-*`; CI okidači (dolje); [`evals/`](evals/) (skupovi, `RULES.md`, rezultati i analize); [`docs/izvodenje.md`](docs/izvodenje.md) |
 | Zapis gradnje: specifikacija, PLAN.md, append-only LOG.md, reprezentativni promptovi, obrazloženja odluka | [`docs/spec/lusql.html`](docs/spec/lusql.html), [`PLAN.md`](PLAN.md), [`LOG.md`](LOG.md), [`docs/prompti.md`](docs/prompti.md), [`docs/odluke/`](docs/odluke/), [`docs/refleksija.md`](docs/refleksija.md) |
 | Demo skripta Pass → 5 | [`engine/demo/run_demo.sh`](engine/demo/run_demo.sh) (razina 5 kroz dva procesa nad istim direktorijem); provjerava je `DemoScriptTest` |
+| Staza B: UI izvan REPL-a | web konzola u `engine/src/main/java/com/algebra/lusql/ui/` (samo `127.0.0.1`, ide kroz `Engine` fasadu); golden skripte Pass, 3 i 4 kroz HTTP provjerava `WebConsoleGoldenTest`; pokretanje u [`engine/README.md`](engine/README.md) ("Web konzola") |
 
 ### Brza provjera
 
@@ -49,6 +51,12 @@ cd engine && ./gradlew run --args="src/test/sql/index_tier.sql"
 
 ```bash
 bash engine/demo/run_demo.sh
+```
+
+Web konzola (staza B), zatim otvori http://127.0.0.1:8080/:
+
+```bash
+cd engine && ./gradlew installDist && build/install/lusql/bin/lusql --web
 ```
 
 Harness (traži Python 3.11+; bez poziva modela i bez troška):

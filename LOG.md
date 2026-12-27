@@ -1154,3 +1154,103 @@ Ograničenje: tijela testova S-501 do S-504 recenzent nije čitao redak po redak
 - **cijena:** $0.0546
 - **run:** —
 - **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: —. Trošak koraka faze $0.0064; sub-agenti izvan koraka: reviewer $0.0546; ukupno projekt $54.3179.
+
+## PLAN — Plan v14 odobren   (2026-12-27 12:36 UTC)
+- **ishod:** INFO
+- **agent / model:** planer / claude-opus-5-5
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $3.1577
+- **run:** —
+- **bilješke:** Održavanje: faza 10, staza B (web konzola na com.sun.net.httpserver, bez novih ovisnosti), koraci S-1001..S-1006: ScriptRunner.Outcome, HTTP sloj (127.0.0.1, 413/404/405/400/403/500, lock), HTML stranica i escapeani fragment, golden Pass->4 kroz HTTP, CLI --web [port] (i uz --data), README i ERRORS.md. Provjera Origina zadržana uz odluku čovjeka.. Održavanje nakon završene gradnje: otvorena faza 10. Koraka u aktivnoj fazi 10: 6. Sub-agenti izvan koraka: planner $3.1577.
+
+## ODLUKA — Harness: ID-ovi koraka za faze ≥ 10 (S-1001)   (2026-12-27 12:36 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** plan_validate je odbijao S-10NN jer je regex u plan.py čitao fazu kao jednu znamenku. Uz odobrenje čovjeka (izbor 'Popravi harness' umjesto ponovnog otvaranja faze 9 s S-902..S-907): plan.py STEP_ID = ^S-(0|[1-9]\d*)(\d{2})$, mcp_server.py prima S-NNN i S-NNNN, workflow.plan_validate sortira korake po (faza, id), pa S-1001 dolazi iza S-901. Novi testovi u harness/tests/test_odrzavanje.py (faza 10 od otvaranja do phase gatea, ID koji ne odgovara fazi, vodeća nula); 405 testova harnessa zeleno. MCP server ponovno spojio čovjek. Čovjek je zadržao i provjeru zaglavlja Origin (403) koju je planer predložio izvan zadanog smjera.
+
+## S-1001 — ScriptRunner.Outcome: strukturirani ishod svake naredbe skripte za UI (izlaz script modea bajt-identičan) i Result.cellText   (2026-12-27 12:38 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/cli/ScriptRunner.java, engine/src/main/java/com/algebra/lusql/executor/Result.java, engine/src/test/java/com/algebra/lusql/cli/ScriptRunnerOutcomeTest.java
+- **test:** `./gradlew test --tests *ScriptRunnerOutcomeTest && ./gradlew test` → test: zeleno (1.1s) / test: zeleno (11.0s)
+- **pokušaji:** 1
+- **cijena:** $0.1714
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@27ace3e9cf7ce6b1
+- **bilješke:** ScriptRunner je dobio javni record Outcome te metode outcome i outcomes, a executeOne i plan sada delegiraju na istu logiku; Result je dobio javnu metodu cellText (zamjenjuje privatnu cell). Postojeći testovi i golden datoteke nisu mijenjani. (tokeni ulaz 12 + cache čitanje 117477 + cache upis 33391, izlaz 7611)
+
+## S-1002 — WebConsole: HTTP sloj na com.sun.net.httpserver (127.0.0.1, POST /api/script, granica tijela 413, 404/405/400/403/500, sinkronizirani pristup Engineu)   (2026-12-27 12:40 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/ui/WebConsole.java, engine/src/main/java/com/algebra/lusql/ui/ConsoleBackend.java, engine/src/main/java/com/algebra/lusql/ui/EngineBackend.java, engine/src/test/java/com/algebra/lusql/ui/WebConsoleHttpTest.java
+- **test:** `./gradlew test --tests *WebConsoleHttpTest && ./gradlew test` → test: zeleno (2.1s) / test: zeleno (13.4s)
+- **pokušaji:** 1
+- **cijena:** $0.1949
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@3323027901d98117
+- **bilješke:** Napravljen WebConsole HTTP sloj (POST /api/script na 127.0.0.1) s ConsoleBackend i EngineBackend; backend se poziva samo pod jednim privatnim lockom, greška obrade ruši samo taj zahtjev. WebConsoleHttpTest pokriva točke (1)-(11). (tokeni ulaz 10 + cache čitanje 94453 + cache upis 28682, izlaz 11372)
+
+## S-1003 — Web konzola u pregledniku: GET / (unos SQL-a, učitavanje skripte, bez CDN-a) i POST /api/query s HTML-escapeanim fragmentom rezultata   (2026-12-27 12:42 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/ui/WebConsole.java, engine/src/main/java/com/algebra/lusql/ui/HtmlRenderer.java, engine/src/main/java/com/algebra/lusql/ui/ConsolePage.java, engine/src/test/java/com/algebra/lusql/ui/WebConsoleHtmlTest.java
+- **test:** `./gradlew test --tests *WebConsoleHtmlTest && ./gradlew test` → test: zeleno (1.5s) / test: zeleno (12.0s)
+- **pokušaji:** 1
+- **cijena:** $0.2808
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@08145e48c213df68
+- **bilješke:** Web konzola služi stranicu na GET / (CSP, bez vanjskih resursa) i POST /api/query koji vraća HTML fragment s escapeanim podacima; pravila za /api/script iz S-1002 ostala su ista. JS stranice nije isproban u pregledniku (izvan opsega koraka). (tokeni ulaz 16 + cache čitanje 263212 + cache upis 50278, izlaz 12877)
+
+## S-1004 — Golden skripte Pass->4 kroz web konzolu: pass_tier, join_tier i index_tier preko HTTP-a jednaki .out, uz test da UI sloj koristi samo fasadu   (2026-12-27 12:44 UTC)
+- **ishod:** PASS
+- **agent / model:** test-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/test/java/com/algebra/lusql/WebConsoleGoldenTest.java
+- **test:** `./gradlew test --tests *WebConsoleGoldenTest && ./gradlew test` → test: zeleno (1.2s) / test: zeleno (11.7s)
+- **pokušaji:** 1
+- **cijena:** $0.1442
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@9b1f73aec30f916c
+- **bilješke:** Dodan WebConsoleGoldenTest: pass_tier, join_tier i index_tier kroz HTTP jednaki .out (tekst), HTML broji odjeljke, greške, tablice i planove; ui paket koristi samo Engine, ScriptRunner i Result. Razlika UI izlaza i .out nije nađena; produkcijski kod i golden datoteke nepromijenjeni. (tokeni ulaz 10 + cache čitanje 108611 + cache upis 33638, izlaz 4920)
+
+## S-1005 — CLI: lusql --web [port] i --data <dir> --web [port] pokreću web konzolu na 127.0.0.1 (testabilno kroz runWeb s callbackom)   (2026-12-27 12:46 UTC)
+- **ishod:** PASS
+- **agent / model:** ui-agent / claude-sonnet-5-5
+- **promijenjeno:** engine/src/main/java/com/algebra/lusql/cli/Main.java, engine/src/test/java/com/algebra/lusql/cli/WebCliTest.java
+- **test:** `./gradlew test --tests *WebCliTest && ./gradlew test` → test: zeleno (1.7s) / test: zeleno (12.2s)
+- **pokušaji:** 1
+- **cijena:** $0.1761
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@04dae8a9d3f3d15d
+- **bilješke:** U cli/Main dodani --web [port] i --data <dir> --web [port] (runWeb, DEFAULT_WEB_PORT, WEB_USAGE, shutdown hook); otvaranje baze izdvojeno u openDatabase za runPersistent i runWeb, stare poruke nepromijenjene. Interrupt status se vraća nakon engine.close(). Shutdown hook (Ctrl+C) nije pokriven testom. (tokeni ulaz 10 + cache čitanje 97879 + cache upis 29708, izlaz 9199)
+
+## S-1006 — Dokumentacija web konzole: README (Pokretanje + novi odjeljak Web konzola s live demom), ERRORS.md (CLI i HTTP poruke) i WebConsoleDocTest   (2026-12-27 12:48 UTC)
+- **ishod:** PASS
+- **agent / model:** docs-agent / claude-haiku-5-5
+- **promijenjeno:** engine/README.md, engine/docs/ERRORS.md, engine/src/test/java/com/algebra/lusql/ui/WebConsoleDocTest.java
+- **test:** `./gradlew test --tests *WebConsoleDocTest && ./gradlew test` → test: zeleno (1.0s) / test: zeleno (13.3s)
+- **pokušaji:** 1
+- **cijena:** $0.0264
+- **run:** 11adf769-2d81-4c1c-a4d3-36f6849e1a17@0c26362bbb6e2d0e
+- **bilješke:** Dokumentirana web konzola u engine/README.md (Pokretanje: pet načina rada; novi odjeljak Web konzola između Demo i Izbor jezika s rutama, ograničenjima i live demom za Pass, 3, 4 i 5) i u engine/docs/ERRORS.md (tri CLI predloška i odjeljak Web konzola (HTTP) sa šest poruka). WebConsoleDocTest (7 testova) provjerava redoslijed, sadržaj i doslovno postojanje poruka u kodu. (tokeni ulaz 30 + cache čitanje 803087 + cache upis 73195, izlaz 18485)
+
+## INFO — Recenzija faze 10: OK   (2026-12-27 12:49 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** —
+- **pokušaji:** 0
+- **cijena:** $0.0000
+- **run:** —
+- **bilješke:** Bez blokirajućih nalaza. UI paket uvozi samo Engine, ScriptRunner i Result; build.gradle.kts nepromijenjen; vezivanje na 127.0.0.1, readNBytes(MAX+1) i 413 prije backenda, strogi UTF-8, Origin 403, 500 bez poruke iznimke, jedan lock, exchange se uvijek zatvara; escape na statement/stupce/ćelije/plan/grešku; innerHTML samo za fragment sa servera, CSP bez vanjskih resursa. Postojeći testovi, golden i demo .out nepromijenjeni; nema @Disabled/assume; novi testovi u ui, cli i com.algebra.lusql (ne build). Napomene: Host zaglavlje se ne provjerava (zaštitu od DNS rebindinga daje Origin 403); IOException iz readNBytes završava bez odgovora uz zatvoren exchange; hvatanje Error (i OOM) u 500. Orkestrator je dodatno pokrenuo konzolu (java -cp build/classes ... --web 0) i u pregledniku provjerio Izvrši i Tekstualni izlaz: <img onerror> se prikazuje kao tekst, NULL označen, plan i greške prikazani, stanje ostaje između zahtjeva. curl diff iz README-a nije izveden jer politika harnessa zabranjuje mrežu iz ljuske (pokriva ga WebConsoleGoldenTest).
+
+## FAZA 10 — Faza zelena i zatvorena   (2026-12-27 12:49 UTC)
+- **ishod:** INFO
+- **agent / model:** orkestrator / —
+- **promijenjeno:** —
+- **test:** `./gradlew build` → zeleno (12.2s)
+- **pokušaji:** 0
+- **cijena:** $0.1219
+- **run:** —
+- **bilješke:** zatvoreno uz ljudsko odobrenje; sljedeća faza: —. Trošak koraka faze $0.9937; sub-agenti izvan koraka: reviewer $0.1219; ukupno projekt $58.5912.

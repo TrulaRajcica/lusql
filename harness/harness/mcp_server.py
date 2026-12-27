@@ -28,7 +28,7 @@ from .state import StaleStateError, StateStore
 from .workflow import Workflow, WorkflowError
 
 ROOT = Path(os.environ.get("LUSQL_ROOT", Path(__file__).resolve().parents[2]))
-STEP_ID = re.compile(r"^S-\d{3}$")
+STEP_ID = re.compile(r"^S-\d{3,4}$")
 
 server = MCPServer(
     name="lusql-harness",
@@ -74,7 +74,7 @@ def harness_status() -> dict[str, Any]:
              structured_output=True)
 def plan_step(step_id: str) -> dict[str, Any]:
     if not STEP_ID.match(step_id):
-        return {"ok": False, "error": "step_id mora biti oblika S-NNN"}
+        return {"ok": False, "error": "step_id mora biti oblika S-NNN ili S-NNNN"}
     p = ROOT / "state" / "plan.json"
     if not p.exists():
         return {"ok": False, "error": "plan još ne postoji"}
@@ -105,7 +105,7 @@ def _workflow() -> Workflow:
 
 
 def _check_id(step_id: str) -> dict[str, Any] | None:
-    return None if STEP_ID.match(step_id) else {"ok": False, "error": "step_id mora biti oblika S-NNN"}
+    return None if STEP_ID.match(step_id) else {"ok": False, "error": "step_id mora biti oblika S-NNN ili S-NNNN"}
 
 
 @server.tool(description="Započni (ili ponovi) korak: provjerava fazu, ovisnosti i fix budžet, broji pokušaj, bira "

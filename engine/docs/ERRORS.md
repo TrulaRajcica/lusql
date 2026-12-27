@@ -94,6 +94,9 @@ Sve poruke ispisuje CLI s prefiksom `error: ` (osim ispisa upotrebe). Meta-nared
 - `error: usage: .schema <table>`
 - `error: usage: .plan <select>`
 - `error: unknown command: <cmd>`
+- `usage: lusql [--data <dir>] --web [port]` (krivi broj argumenata uz `--web`, izlazni kod 2)
+- `error: invalid port: <port>` (port nije broj u rasponu 0-65535, izlazni kod 2)
+- `error: cannot start web console: <poruka>` (npr. port je zauzet, izlazni kod 1)
 - `error: <poruka>` (poruka SQL greške iz odjeljaka iznad, npr. `error: no such table: <ime>` za `.schema`)
 
 ## Pozicije
@@ -110,3 +113,17 @@ naredbi bilo prije nje, a redak se povećava za svaki redak komentara ispred nje
 datoteci se ne javljaju.
 
 Analyzer greške nemaju poziciju, ali imenuju objekt (tablicu, stupac, tip, alias).
+
+## Web konzola (HTTP)
+
+Web konzola (`--web`) vraća ove poruke u tijelu odgovora uz odgovarajući HTTP status. Poruka ide kao običan tekst
+s retkom završetka.
+
+- `error: not found` (404, nepoznata putanja)
+- `error: method not allowed` (405, pogrešna metoda za putanju)
+- `error: forbidden origin` (403, zaglavlje `Origin` nije 127.0.0.1 ili localhost)
+- `error: request body too large (max 1048576 bytes)` (413)
+- `error: request body is not valid UTF-8` (400)
+- `error: internal error` (500)
+
+SQL greške ne spadaju ovdje: vraćaju se sa statusom 200 kao redak `error: ...`, isto kao u script modeu.

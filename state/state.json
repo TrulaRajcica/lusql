@@ -1,9 +1,9 @@
 {
   "current_step": null,
-  "overhead_counted_until": "2026-12-18T17:27:40.838+00:00",
-  "phase": 9,
+  "overhead_counted_until": "2026-12-27T12:49:07.503+00:00",
+  "phase": 10,
   "phase_status": "complete",
-  "reason": "faza 9 zatvorena",
+  "reason": "faza 10 zatvorena",
   "steps": {
     "S-001": {
       "attempts": 1,
@@ -39,6 +39,60 @@
       "last_error": null,
       "model": "claude-sonnet-5-5",
       "started_at": "2026-12-14T15:04:00+00:00",
+      "status": "done"
+    },
+    "S-1001": {
+      "attempts": 1,
+      "cost_usd": 0.171359,
+      "id": "S-1001",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-27T12:37:00+00:00",
+      "status": "done"
+    },
+    "S-1002": {
+      "attempts": 1,
+      "cost_usd": 0.19489,
+      "id": "S-1002",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-27T12:38:38+00:00",
+      "status": "done"
+    },
+    "S-1003": {
+      "attempts": 1,
+      "cost_usd": 0.280818,
+      "id": "S-1003",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-27T12:40:45+00:00",
+      "status": "done"
+    },
+    "S-1004": {
+      "attempts": 1,
+      "cost_usd": 0.144176,
+      "id": "S-1004",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-27T12:42:59+00:00",
+      "status": "done"
+    },
+    "S-1005": {
+      "attempts": 1,
+      "cost_usd": 0.176068,
+      "id": "S-1005",
+      "last_error": null,
+      "model": "claude-sonnet-5-5",
+      "started_at": "2026-12-27T12:44:16+00:00",
+      "status": "done"
+    },
+    "S-1006": {
+      "attempts": 1,
+      "cost_usd": 0.026426,
+      "id": "S-1006",
+      "last_error": null,
+      "model": "claude-haiku-5-5",
+      "started_at": "2026-12-27T12:46:03+00:00",
       "status": "done"
     },
     "S-101": {
@@ -564,10 +618,10 @@
       "status": "done"
     }
   },
-  "tests_executed": 555,
+  "tests_executed": 601,
   "tests_skipped": 0,
-  "total_cost_usd": 54.317902000000004,
-  "updated_at": "2026-12-27T11:51:16+00:00",
+  "total_cost_usd": 58.59120800000001,
+  "updated_at": "2026-12-27T12:49:36+00:00",
   "updated_by": "claude-code",
-  "version": 149
+  "version": 163
 }

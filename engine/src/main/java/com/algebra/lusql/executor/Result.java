@@ -81,7 +81,8 @@ public final class Result {
         return n + (n == 1 ? " row " : " rows ") + verb;
     }
 
-    private static String cell(Object v) {
+    /** Tekst jedne ćelije: NULL, TRUE/FALSE, inače toString(). */
+    public static String cellText(Object v) {
         if (v == null) {
             return "NULL";
         }
@@ -101,7 +102,7 @@ public final class Result {
         for (Object[] r : rows) {
             String[] c = new String[n];
             for (int i = 0; i < n; i++) {
-                c[i] = cell(r[i]);
+                c[i] = cellText(r[i]);
                 width[i] = Math.max(width[i], c[i].length());
             }
             cells.add(c);

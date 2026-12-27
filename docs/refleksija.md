@@ -5,8 +5,8 @@
 
 ## Ukratko
 
-Engine je prošao svih 9 faza gradnje (0–8) i jednu fazu održavanja: 62 koraka, 555 testova, tri golden skripte i demo od razine Pass do 5,
-uključujući perzistenciju i buffer pool (staza A). Nijedan redak enginea nije napisan ručno. Svaki korak je
+Engine je prošao svih 9 faza gradnje (0–8) i dvije faze održavanja: 68 koraka, 601 test, tri golden skripte i demo od razine Pass do 5.
+Napravljene su obje napredne staze: perzistencija i buffer pool (A) te web konzola (B, faza 10). Nijedan redak enginea nije napisan ručno. Svaki korak je
 napisao sub-agent, a zatvorio ga je gate koji pokreće harness, ne model. Gradnja je stajala $53.88
 API-ekvivalenta ([`izvodenje.md`](izvodenje.md)). Najzanimljivije je bilo to što su najvrjednije stvari nastale iz grešaka
 koje je harness sam otkrio u sebi, ne iz gradnje enginea. Jedna od njih je nastala u samoj zaštiti
@@ -199,6 +199,11 @@ terminal i `scripts/ci.sh`. Uz to, `.gitignore` pravilo s kosom crtom ne hvata s
 - **GitHub:** repozitorij je javan, a prvi CI run na GitHubu je zelen. Upozorenje o zastarjelim akcijama
   riješeno je podizanjem i vezanjem na commit SHA. Noćni raspored radi: 9 uzastopnih noćnih runova je zeleno
   (19.–27. 12.), iako ih GitHub pokreće 6–7 sati nakon zakazanih 03:00 UTC.
+- **Staza B (zatvoreno):** nakon gradnje je kao faza održavanja 10 dodana i druga napredna staza, web
+  konzola nad `Engine` fasadom. Šest koraka prošlo je iz prvog pokušaja za $4.27, a izvršavanje je trajalo
+  13 minuta. Duže je trajalo ono oko toga: planer, zatim dorada harnessa jer validator nije primao ID `S-1001`,
+  pa ponovno spajanje MCP servera. Pouka: pretpostavka "najviše 9 faza" bila je skrivena u jednom regexu, i
+  pokazala se tek kad ju je stvarni plan prešao.
 - **Dorade nakon samoprocjene (zatvoreno):** tri stvari koje je samoprocjena našla kao tanke. Greška
   okoline (nema Jave, pun disk) više ne troši fix budžet ni ne eskalira model, nego odmah blokira korak.
   Trace ima stvarno stablo (`parent_id`). Python paketi su zaključani u lock datoteci, s hashevima. Pouka: ADR 001

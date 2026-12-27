@@ -26,7 +26,7 @@ koristi tu putanju.
 
 ## Pokretanje
 
-Engine ima četiri načina rada.
+Engine ima pet načina rada.
 
 - **REPL** (bez argumenata): `build/install/lusql/bin/lusql`. Upisujete SQL, a naredba se izvršava kad
   završi s `;`. Redak koji počinje točkom je meta-naredba. Izlaz iz REPL-a je `.exit` ili kraj ulaza (Ctrl-D).
@@ -37,6 +37,8 @@ Engine ima četiri načina rada.
 - **Perzistentni način rada**: `build/install/lusql/bin/lusql --data <dir>` otvara REPL nad direktorijem
   `<dir>` u kojem se podaci čuvaju na disku. Ako je dodana i skripta, to je `lusql --data <dir> <skripta.sql>`.
   Podaci i indeksi ostaju u direktoriju između pokretanja (vidi [docs/PERSISTENCE.md](docs/PERSISTENCE.md)).
+- **Web konzola**: `build/install/lusql/bin/lusql --web [port]` ili `lusql --data <dir> --web [port]`. Zadani port
+  je 8080, a server sluša samo na 127.0.0.1. Opis sučelja i live demo su u odjeljku Web konzola.
 - **Pogrešan broj argumenata** ispisuje `usage: lusql [--data <dir>] [script.sql]` i izlazni kod 2.
 
 Meta-naredbe (samo u REPL-u, osim `.plan`):
@@ -87,6 +89,60 @@ Za razinu 5 sam skript koristi privremeni direktorij iz `mktemp -d`. Pokreće se
 ```
 bash demo/run_demo.sh
 ```
+
+## Web konzola
+
+Web konzola je lokalno sučelje u pregledniku nad istim enginom. Pokreće se iz mape `engine/` nakon `installDist`:
+
+```
+build/install/lusql/bin/lusql --web
+```
+
+Naredba ispisuje `lusql web console: http://127.0.0.1:8080/` i radi dok je ne prekinete (Ctrl-C). Zadani port je
+8080, a drugi se daje kao argument (`lusql --web 9000`). Adresa je http://127.0.0.1:8080/. Server sluša samo na
+127.0.0.1. Baza je u memoriji i gubi se pri zaustavljanju. S `lusql --data <dir> --web` podaci su perzistentni.
+
+Stranica na `/` ima:
+
+- polje za SQL (textarea) i polje "Učitaj skriptu". Datoteka se čita u pregledniku i šalje kao tekst, a ništa se
+  ne sprema na disk,
+- gumb "Izvrši" koji prikazuje tablice sa zaglavljem, broj redova, OK za DDL, plan (za `.plan`) i greške,
+- gumb "Tekstualni izlaz" koji daje isti tekst kao script mode.
+
+Rute:
+
+- `GET /` vraća stranicu.
+- `POST /api/query` prima SQL kao tekst i vraća HTML fragment (gumb "Izvrši").
+- `POST /api/script` prima SQL kao tekst i vraća `text/plain`, isto kao script mode (gumb "Tekstualni izlaz").
+
+Ograničenja:
+
+- Sluša samo na 127.0.0.1. Zahtjev sa stranim `Origin` zaglavljem dobiva 403.
+- Tijelo zahtjeva smije imati najviše 1048576 bajtova. Veće tijelo dobiva 413.
+- Ostali odgovori: 404 za nepoznatu putanju, 405 za krivu metodu, 400 za tijelo koje nije UTF-8 i 500 za unutarnju
+  grešku. Poruke su u [docs/ERRORS.md](docs/ERRORS.md), odjeljak Web konzola (HTTP).
+- SQL greška nije HTTP greška. Odgovor je 200 s retkom `error: ...`, kao u script modeu.
+
+Live demo za razine Pass, 3 i 4 kroz UI. Baza je u memoriji, a skripte stvaraju iste tablice, pa konzolu između
+razina ponovno pokrenite (Ctrl-C, pa ista naredba). Provjera teksta ide preko `curl`-a u drugom terminalu.
+
+1. Pokrenite `build/install/lusql/bin/lusql --web`.
+2. Otvorite http://127.0.0.1:8080/, učitajte `demo/1_pass.sql` poljem "Učitaj skriptu" i kliknite "Izvrši".
+   Rezultati moraju odgovarati razini Pass. Zatim provjerite tekst:
+   `curl -s --data-binary @demo/1_pass.sql http://127.0.0.1:8080/api/script | diff - demo/1_pass.out`
+   Diff mora biti prazan.
+3. Zaustavite konzolu i pokrenite je ponovno. Razina 3: `demo/2_join.sql`, a provjera
+   `curl -s --data-binary @demo/2_join.sql http://127.0.0.1:8080/api/script | diff - demo/2_join.out`.
+4. Ponovno pokrenite konzolu. Razina 4: `demo/3_index.sql` (sadrži `.plan` upite, pa se vidi `IndexScan`), a provjera
+   `curl -s --data-binary @demo/3_index.sql http://127.0.0.1:8080/api/script | diff - demo/3_index.out`.
+
+Razina 5 ide preko `--data`. Prvo obrišite stari direktorij (`rm -rf build/demo-db`). Zatim pokrenite
+`build/install/lusql/bin/lusql --data build/demo-db --web`, pošaljite `demo/4_persist_write.sql` na `/api/script`
+i zaustavite konzolu. Ponovno pokrenite istu naredbu i pošaljite `demo/5_persist_read.sql` uz diff s
+`demo/5_persist_read.out`.
+
+UI ide samo kroz fasadu enginea (`Engine` i `ScriptRunner`) i nema vlastitu logiku SQL-a. Automatski dokaz za
+razine Pass do 4 daje `WebConsoleGoldenTest`, koji skripte šalje kroz HTTP i uspoređuje ih s golden izlazom.
 
 ## Izbor jezika
 

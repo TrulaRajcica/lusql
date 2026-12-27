@@ -3,7 +3,7 @@
 > Generirano naredbom `python -m harness.report --out docs/izvodenje.md` iz `runs/*.jsonl`, `LOG.md`,
 > `state/` i `evals/results/`. Ne uređuje se ručno: nakon svake faze pokreni naredbu ponovno.
 
-Stanje: verzija 149, faza 9 (complete), 2026-12-27T11:51:16+00:00.
+Stanje: verzija 163, faza 10 (complete), 2026-12-27T12:49:36+00:00.
 
 Trošak je API-ekvivalent (cijene iz `harness/harness/models.py`) za **sub-agente**. Trošak glavne sesije
 (orkestratora) nije u traceu, jer ga hookovi ne vide.
@@ -12,14 +12,14 @@ Trošak je API-ekvivalent (cijene iz `harness/harness/models.py`) za **sub-agent
 
 | Mjera | Vrijednost |
 |---|---|
-| sesije gradnje | 10 (faza 0, faza 1, faza 2, faza 3, faza 4, faza 5, faza 6, faza 7, faza 8, faza 9) |
-| koraci gotovi / u stanju | 62 / 62 |
-| pokušaji ukupno | 62 |
-| gotovo iz prvog pokušaja | 62 / 62 |
-| stvarno vrijeme sesija gradnje | 12973.9 min |
-| trošak sub-agenata (trace) | $54.32 |
-| trošak u stanju harnessa (`total_cost_usd`) | $54.32 |
-| odbijanja hookova (deny) | 14 |
+| sesije gradnje | 11 (faza 0, faza 1, faza 2, faza 3, faza 4, faza 5, faza 6, faza 7, faza 8, faza 9, faza 10) |
+| koraci gotovi / u stanju | 68 / 68 |
+| pokušaji ukupno | 68 |
+| gotovo iz prvog pokušaja | 68 / 68 |
+| stvarno vrijeme sesija gradnje | 13014.7 min |
+| trošak sub-agenata (trace) | $58.59 |
+| trošak u stanju harnessa (`total_cost_usd`) | $58.59 |
+| odbijanja hookova (deny) | 18 |
 
 ## Po fazi
 
@@ -37,6 +37,7 @@ Vrijeme sesije je od prvog do zadnjeg događaja u traceu, pa uključuje i čekan
 | 7 | 8 | 8 | 54.8 | 22.8 | 40 | 7.0 | $4.71 | $3.71 | $0.28 | $8.70 | 1 | 2 |
 | 8 | 9 | 9 | 62.7 | 36.5 | 80 | 2.0 | $8.27 | $3.80 | $0.43 | $12.50 | 3 | 3 |
 | 9 | 1 | 1 | 12632.6 | 4.1 | 12 | 3.6 | $0.01 | $0.38 | $0.05 | $0.44 | 1 | 4 |
+| 10 | 6 | 6 | 40.8 | 11.0 | 83 | 2.2 | $0.99 | $3.16 | $0.12 | $4.27 | 4 | 2 |
 
 ## Po modelu (koraci)
 
@@ -44,37 +45,37 @@ Model je onaj s kojim je korak završio. Trošak je zbroj radnika na tom koraku.
 
 | Model | Koraci | Pokušaji | Trošak | Po koraku | Medijan trajanja (min) | Najdulji korak |
 |---|---:|---:|---:|---:|---:|---|
-| `claude-haiku-5-5` | 9 | 9 | $0.17 | $0.02 | 2.1 | S-901 (4.1 min) |
+| `claude-haiku-5-5` | 10 | 10 | $0.19 | $0.02 | 2.1 | S-901 (4.1 min) |
 | `claude-opus-5-5` | 21 | 21 | $19.00 | $0.90 | 2.9 | S-805 (13.6 min) |
-| `claude-sonnet-5-5` | 32 | 32 | $5.86 | $0.18 | 1.1 | S-806 (5.1 min) |
+| `claude-sonnet-5-5` | 37 | 37 | $6.82 | $0.18 | 1.2 | S-806 (5.1 min) |
 
 ## Po ulozi (svi sub-agenti)
 
 | Uloga | Pokretanja | Modeli | Trošak | Udio | Ukupno vrijeme (min) |
 |---|---:|---|---:|---:|---:|
-| planer | 12 | `claude-opus-5-5` | $27.04 | 50 % | 98.9 |
-| radnik | 63 | `claude-haiku-5-5`, `claude-opus-5-5`, `claude-sonnet-5-5` | $25.03 | 46 % | 100.3 |
-| recenzent | 12 | `claude-sonnet-5-5` | $2.25 | 4 % | 8.5 |
+| planer | 13 | `claude-opus-5-5` | $30.19 | 52 % | 113.0 |
+| radnik | 69 | `claude-haiku-5-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6` | $26.02 | 44 % | 107.3 |
+| recenzent | 13 | `claude-sonnet-5-5` | $2.38 | 4 % | 9.1 |
 
 ## Latencija
 
 | Što | n | Medijan | p90 | Najdulje |
 |---|---:|---:|---:|---:|
-| korak (step_start → step_finish) | 62 | 1.4 min | 4.1 min | 13.6 min |
-| gate po pozivu step_finish | 62 | 2 s | 9 s | 12 s |
-| planer po pokretanju | 12 | 5.3 min | 19.2 min | 22.1 min |
-| ljudsko odobrenje (ask → završetak alata) | 24 | 45 s | 3.0 min | 5.8 min |
+| korak (step_start → step_finish) | 68 | 1.6 min | 3.3 min | 13.6 min |
+| gate po pozivu step_finish | 68 | 2 s | 11 s | 16 s |
+| planer po pokretanju | 13 | 6.2 min | 19.2 min | 22.1 min |
+| ljudsko odobrenje (ask → završetak alata) | 26 | 45 s | 2.6 min | 5.8 min |
 
 ## Neuspjesi i odstupanja
 
 | Mjera | Vrijednost |
 |---|---|
-| ishodi koraka u LOG-u | PASS 62 |
+| ishodi koraka u LOG-u | PASS 68 |
 | koraci s više pokušaja | nijedan |
 | eskalacija modela (završni model ≠ planirani) | nijedna |
 | koraci koji nisu gotovi | nijedan |
 | odstupanja u LOG-u | S-001: Gradle wrapper 9.9.3 umjesto 8.14.3 (2026-12-14 15:00); Recenzija faze 1: PROBLEMI (2026-12-14 15:24); S-704: sitna proširenja izvan ugovora (obrambena) (2026-12-15 18:50); S-802: odstupanje od očekivanja testa (3) (2026-12-15 19:38); S-806: nalazi izvan opsega (poruke s imenom Java klase / internal error) (2026-12-15 19:59); Recenzija faze 8: OK (2026-12-15 20:06) |
-| recenzije faza | 1: PROBLEMI; 1: OK; 2: OK; 3: OK; 4: OK; 5: OK; 6: OK; 7: OK; 8: OK; 8 (dopunska, nakon S-809): OK; 9: OK |
+| recenzije faza | 1: PROBLEMI; 1: OK; 2: OK; 3: OK; 4: OK; 5: OK; 6: OK; 7: OK; 8: OK; 8 (dopunska, nakon S-809): OK; 9: OK; 10: OK |
 | pozivi alata s greškom | nijedan |
 | ask bez završetka (odbijeno ili prekinuto) | nijedan |
 
@@ -82,23 +83,24 @@ Model je onaj s kojim je korak završio. Trošak je zbroj radnika na tom koraku.
 
 | Tko | Alat | Broj |
 |---|---|---:|
+| orkestrator | `Bash` | 3 |
 | planner | `Glob` | 3 |
 | planner | `Grep` | 3 |
-| ui-agent | `Glob` | 2 |
+| ui-agent | `Glob` | 3 |
 | build-agent | `Glob` | 1 |
 | engine-agent | `Grep` | 1 |
 | engine-agent | `Read` | 1 |
-| orkestrator | `Bash` | 1 |
+| planner | `Read` | 1 |
 | reviewer | `Grep` | 1 |
 | test-agent | `Glob` | 1 |
 
 **Najčešći razlozi:**
 
 - 6× čitanje dopušteno samo pod ['CLAUDE.md', 'PLAN.md', 'docs', 'engine']: .
-- 3× navedi parametar path: engine/ ili docs/ (ili Glob uzorak koji počinje s engine/) — pretraga cijelog projekta …
+- 4× navedi parametar path: engine/ ili docs/ (ili Glob uzorak koji počinje s engine/) — pretraga cijelog projekta …
 - 3× čitanje dopušteno samo pod ['CLAUDE.md', 'PLAN.md', 'docs', 'engine']: LOG.md
+- 2× mreža iz ljuske nije dopuštena (curl, wget, ssh, …)
 - 1× put izlazi iz projekta: /izvan
-- 1× mreža iz ljuske nije dopuštena (curl, wget, ssh, …)
 
 ## Evaluacije
 

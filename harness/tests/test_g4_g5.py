@@ -37,17 +37,25 @@ def test_koraci_bez_max_cost_usd_su_i_dalje_valjani(project):
 
 
 def test_postojeci_plan_projekta_je_valjan():
-    """Pravi state/plan.json nema max_cost_usd ni u jednom koraku i mora ostati valjan (i shema i semantika)."""
+    """Pravi state/plan.json mora ostati valjan (i shema i semantika).
+
+    Koraci faza 0–9 planirani su prije G4 i nemaju max_cost_usd, pa moraju proći bez tog polja.
+    Kasniji koraci (faza 10 nadalje) smiju ga imati, ali samo unutar granica politike.
+    """
+    from harness.plan import MAX_STEP_COST_USD, STEP_SCHEMA
+    from harness.tools import validate
     store = PlanStore(REAL / "state", REAL / "PLAN.md")
     if not store.exists():
         pytest.skip("plan projekta ne postoji")
     plan = store.load()
     check_steps(plan.steps, plan.phases)
-    from harness.plan import STEP_SCHEMA
-    from harness.tools import validate
     for s in plan.steps:
         validate(STEP_SCHEMA, s, s["id"])
-        assert to_step(s).max_cost_usd is None
+        cost = to_step(s).max_cost_usd
+        if s["phase"] <= 9:
+            assert cost is None, s["id"]
+        elif cost is not None:
+            assert 0 < cost <= MAX_STEP_COST_USD, s["id"]
 
 
 @pytest.mark.parametrize("value", [0.5, 2, 100])

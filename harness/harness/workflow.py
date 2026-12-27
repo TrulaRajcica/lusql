@@ -366,7 +366,7 @@ class Workflow:
             if prev and state.steps.get(s["id"], StepState(s["id"])).status == "done" and prev != s:
                 raise WorkflowError(f"{s['id']} je gotov — gotovi koraci se ne mijenjaju")
             merged[s["id"]] = s
-        ordered = sorted(merged.values(), key=lambda s: s["id"])
+        ordered = sorted(merged.values(), key=lambda s: (s["phase"], s["id"]))   # S-1001 (faza 10) iza S-901
         try:
             check_steps(ordered, phases)
         except PlanError as e:

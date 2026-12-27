@@ -17,7 +17,8 @@ from .tools import ToolInputError, validate
 
 AGENTS = ["parser-agent", "engine-agent", "storage-agent", "test-agent", "ui-agent", "docs-agent", "build-agent"]
 TIER_MODELS = [m.model_id for m in models.MODELS.values()]
-STEP_ID = re.compile(r"^S-(\d)(\d{2})$")
+# Faza je sve prije zadnje dvije znamenke (S-101 → faza 1, S-1001 → faza 10); bez vodećih nula u fazi.
+STEP_ID = re.compile(r"^S-(0|[1-9]\d*)(\d{2})$")
 SAFE_FILTER = re.compile(r"^[A-Za-z0-9*._]*$")
 
 
@@ -59,7 +60,7 @@ def check_step(s: dict, known_ids: set[str], phase_numbers: set[int]) -> None:
     """Semantička provjera jednog koraka (shema je već prošla)."""
     m = STEP_ID.match(s["id"])
     if not m:
-        raise PlanError(f"{s['id']}: id mora biti oblika S-<faza><dvije znamenke>, npr. S-101")
+        raise PlanError(f"{s['id']}: id mora biti oblika S-<faza><dvije znamenke>, npr. S-101 ili S-1001")
     if int(m.group(1)) != s["phase"]:
         raise PlanError(f"{s['id']}: id ne odgovara fazi {s['phase']}")
     if s["phase"] not in phase_numbers:
