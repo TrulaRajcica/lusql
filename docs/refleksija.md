@@ -197,7 +197,8 @@ terminal i `scripts/ci.sh`. Uz to, `.gitignore` pravilo s kosom crtom ne hvata s
   venva ([`proba-g5/`](proba-g5/README.md)). Pouka: kad zaštita može zaključati i onoga tko je uvodi, prvo
   se proba izvan sebe.
 - **GitHub:** repozitorij je javan, a prvi CI run na GitHubu je zelen. Upozorenje o zastarjelim akcijama
-  riješeno je podizanjem i vezanjem na commit SHA. Noćni run još dolazi.
+  riješeno je podizanjem i vezanjem na commit SHA. Noćni raspored radi: 9 uzastopnih noćnih runova je zeleno
+  (19.–27. 12.), iako ih GitHub pokreće 6–7 sati nakon zakazanih 03:00 UTC.
 - **Dorade nakon samoprocjene (zatvoreno):** tri stvari koje je samoprocjena našla kao tanke. Greška
   okoline (nema Jave, pun disk) više ne troši fix budžet ni ne eskalira model, nego odmah blokira korak.
   Trace ima stvarno stablo (`parent_id`). Python paketi su zaključani u lock datoteci, s hashevima. Pouka: ADR 001
